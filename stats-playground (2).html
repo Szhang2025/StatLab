@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StatLab — Interactive Statistics</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f0f2f7; --surface: #ffffff; --surface2: #e8ebf2; --border: #d0d5e4;
+    --accent: #0f9e6e; --accent2: #d94040; --accent3: #c47d00; --accent4: #1a7fc4;
+    --text: #1a1e2e; --text-dim: #4a5270; --text-muted: #8892aa;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; overflow-x:hidden; }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image: linear-gradient(rgba(100,110,150,0.12) 1px,transparent 1px), linear-gradient(90deg,rgba(100,110,150,0.12) 1px,transparent 1px);
+    background-size:40px 40px; pointer-events:none; z-index:0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position:relative; z-index:10; padding:36px 48px 28px;
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:16px;
+  }
+  .logo-area h1 { font-family:'DM Serif Display',serif; font-size:2.6rem; letter-spacing:-0.02em; line-height:1; color:var(--text); }
+  .logo-area h1 em { font-style:italic; color:var(--accent); }
+  .logo-area p { margin-top:6px; font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--text-muted); letter-spacing:0.12em; text-transform:uppercase; }
+  .docs-launch-btn {
+    font-family:'JetBrains Mono',monospace; font-size:0.68rem;
+    background:var(--accent); color:#fff; border:none; border-radius:7px;
+    padding:8px 16px; cursor:pointer; font-weight:600; letter-spacing:0.04em; transition:background 0.15s;
+  }
+  .docs-launch-btn:hover { background:#0b8a5e; }
+
+  /* ── APP SELECTOR BAR ── */
+  .selector-bar {
+    position:sticky; top:0; z-index:100;
+    background:rgba(240,242,247,0.97); backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--border);
+    padding:0 48px; display:flex; align-items:center; gap:8px; height:56px;
+  }
+  .selector-label { font-family:'JetBrains Mono',monospace; font-size:0.68rem; color:var(--text-muted); letter-spacing:0.06em; white-space:nowrap; }
+
+  /* Custom styled select wrapper */
+  .app-select-wrap { position:relative; flex:1; max-width:480px; }
+  .app-select-wrap::after {
+    content:'▾'; position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    font-size:0.7rem; color:var(--accent); pointer-events:none;
+  }
+  .app-select {
+    width:100%; appearance:none; -webkit-appearance:none;
+    background:var(--surface); border:2px solid var(--border); border-radius:9px;
+    padding:8px 36px 8px 14px; font-family:'DM Sans',sans-serif; font-size:0.85rem;
+    font-weight:500; color:var(--text); cursor:pointer; outline:none;
+    transition:border-color 0.15s, box-shadow 0.15s;
+  }
+  .app-select:focus { border-color:var(--accent); box-shadow:0 0 0 3px #0f9e6e18; }
+
+  /* prev/next nav buttons */
+  .nav-arrow {
+    background:var(--surface); border:1px solid var(--border); border-radius:8px;
+    width:34px; height:34px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:0.9rem; color:var(--text-dim); transition:background 0.15s, color 0.15s; flex-shrink:0;
+  }
+  .nav-arrow:hover { background:var(--surface2); color:var(--accent); }
+  .nav-arrow:disabled { opacity:0.3; cursor:default; }
+
+  /* breadcrumb group label */
+  .group-chip {
+    font-family:'JetBrains Mono',monospace; font-size:0.62rem; padding:3px 9px;
+    border-radius:12px; background:var(--surface2); border:1px solid var(--border);
+    color:var(--text-muted); white-space:nowrap; flex-shrink:0;
+  }
+  .group-chip.core   { background:#0f9e6e10; border-color:#0f9e6e30; color:var(--accent); }
+  .group-chip.spc    { background:#1a7fc410; border-color:#1a7fc430; color:var(--accent4); }
+  .group-chip.inf    { background:#d9404010; border-color:#d9404030; color:var(--accent2); }
+
+  /* ── APP PANEL ── */
+  .app-stage { position:relative; z-index:10; padding:32px 48px 60px; }
+  .app-pane { display:none; }
+  .app-pane.active { display:block; }
+  .app-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden;
+  }
+  .app-header {
+    padding:20px 26px 16px; display:flex; align-items:center; gap:14px; border-bottom:1px solid var(--border);
+  }
+  .app-icon { width:36px; height:36px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
+  .app-header h3 { font-family:'DM Serif Display',serif; font-size:1.2rem; color:var(--text); }
+  .app-header p { font-size:0.75rem; color:var(--text-muted); margin-top:3px; font-weight:300; }
+  .app-body { padding:20px 26px 26px; }
+
+  /* ── SHARED CONTROLS ── */
+  .control-row { display:flex; align-items:center; gap:9px; margin-bottom:12px; flex-wrap:wrap; }
+  label { font-family:'JetBrains Mono',monospace; font-size:0.68rem; color:var(--text-dim); letter-spacing:0.04em; }
+  input[type=range] { -webkit-appearance:none; height:3px; background:var(--border); border-radius:2px; outline:none; cursor:pointer; flex:1; min-width:70px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:var(--accent); cursor:pointer; }
+  input[type=number] { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:5px 8px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:0.72rem; width:68px; outline:none; }
+  input[type=number]:focus { border-color:var(--accent); }
+  input[type=text] { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:5px 8px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:0.72rem; outline:none; }
+  input[type=text]:focus { border-color:var(--accent); }
+  select { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:5px 8px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:0.7rem; outline:none; cursor:pointer; }
+  select:focus { border-color:var(--accent); }
+  button.btn { background:var(--surface2); border:1px solid var(--border); border-radius:7px; padding:6px 13px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:0.68rem; cursor:pointer; transition:background 0.15s; letter-spacing:0.04em; }
+  button.btn:hover { background:var(--border); }
+  button.btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  button.btn.primary:hover { background:#0b8a5e; }
+  canvas { width:100%; height:160px; display:block; border-radius:6px; background:var(--surface2); }
+  .stats-row { display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
+  .stat-pill { font-family:'JetBrains Mono',monospace; font-size:0.64rem; padding:4px 9px; border-radius:20px; background:var(--surface2); border:1px solid var(--border); color:var(--text-dim); }
+  .stat-pill span { font-weight:600; }
+  .clt-pill { font-size:0.65rem; font-family:'JetBrains Mono',monospace; color:var(--text-muted); margin-top:8px; text-align:center; }
+  .chart-sublabel { font-family:'JetBrains Mono',monospace; font-size:0.62rem; color:var(--text-muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:.08em; }
+
+  /* ── INFERENCE RESULTS ── */
+  .inf-result { margin-top:12px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:14px 16px; font-family:'JetBrains Mono',monospace; font-size:0.72rem; line-height:1.9; color:var(--text-dim); min-height:48px; }
+  .inf-result .inf-row { display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid var(--border); padding:3px 0; }
+  .inf-result .inf-row:last-child { border-bottom:none; }
+  .inf-result .inf-label { color:var(--text-muted); }
+  .inf-result .inf-val { color:var(--text); font-weight:600; }
+  .inf-result .inf-verdict { margin-top:10px; padding:8px 12px; border-radius:6px; font-size:0.71rem; font-weight:600; letter-spacing:0.03em; }
+  .inf-result .inf-verdict.reject { background:#d9404018; color:var(--accent2); border:1px solid #d9404040; }
+  .inf-result .inf-verdict.fail   { background:#0f9e6e18; color:var(--accent);  border:1px solid #0f9e6e40; }
+  .inf-result .inf-ci { margin-top:8px; text-align:center; font-size:0.73rem; color:var(--accent4); }
+  .inf-result .inf-table { width:100%; border-collapse:collapse; font-size:0.69rem; margin-top:4px; }
+  .inf-result .inf-table th { color:var(--text-muted); font-weight:400; text-align:left; padding:3px 8px 3px 0; border-bottom:1px solid var(--border); }
+  .inf-result .inf-table td { padding:3px 8px 3px 0; color:var(--text); }
+  .inf-result .inf-table tr.total td { border-top:1px solid var(--border); font-weight:600; color:var(--accent); }
+
+  /* ── DOCS MODAL ── */
+  .docs-overlay { display:none; position:fixed; inset:0; z-index:999; background:rgba(26,30,46,0.45); backdrop-filter:blur(4px); }
+  .docs-overlay.open { display:flex; align-items:flex-start; justify-content:flex-end; }
+  .docs-panel { width:min(680px,95vw); height:100vh; overflow-y:auto; background:var(--surface); border-left:1px solid var(--border); animation:slideIn 0.22s ease; }
+  @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+  .docs-header { position:sticky; top:0; background:var(--surface); border-bottom:1px solid var(--border); padding:20px 28px; display:flex; align-items:center; justify-content:space-between; z-index:10; }
+  .docs-header h2 { font-family:'DM Serif Display',serif; font-size:1.4rem; color:var(--text); }
+  .docs-close { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:5px 12px; cursor:pointer; font-family:'JetBrains Mono',monospace; font-size:0.68rem; color:var(--text-dim); transition:background 0.15s; }
+  .docs-close:hover { background:var(--border); }
+  .docs-tabs { display:flex; border-bottom:1px solid var(--border); padding:0 28px; overflow-x:auto; }
+  .docs-tab { font-family:'JetBrains Mono',monospace; font-size:0.68rem; padding:10px 16px; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; transition:color 0.15s,border-color 0.15s; white-space:nowrap; background:none; border-top:none; border-left:none; border-right:none; }
+  .docs-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .docs-tab:hover:not(.active) { color:var(--text); }
+  .docs-body { padding:24px 28px 40px; }
+  .docs-section { display:none; }
+  .docs-section.active { display:block; }
+  .docs-section h3 { font-family:'DM Serif Display',serif; font-size:1.05rem; color:var(--text); margin:20px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--border); }
+  .docs-section h3:first-child { margin-top:0; }
+  .docs-section p { font-size:0.8rem; color:var(--text-dim); line-height:1.65; margin-bottom:8px; }
+  .docs-section ul { padding-left:18px; margin-bottom:8px; }
+  .docs-section li { font-size:0.78rem; color:var(--text-dim); line-height:1.6; }
+  .formula-box { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px 16px; margin:10px 0; font-family:'JetBrains Mono',monospace; font-size:0.74rem; color:var(--text); line-height:1.8; }
+  .formula-box .f-label { color:var(--text-muted); font-size:0.68rem; display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.06em; }
+  .formula-box .f-main  { color:var(--accent4); font-size:0.8rem; font-weight:600; display:block; }
+  .formula-box .f-note  { color:var(--text-muted); font-size:0.68rem; display:block; margin-top:4px; }
+  .example-box { background:#0f9e6e0a; border:1px solid #0f9e6e30; border-radius:8px; padding:12px 16px; margin:10px 0; font-size:0.78rem; color:var(--text-dim); line-height:1.6; }
+  .example-box strong { color:var(--accent); }
+  .docs-tag { display:inline-block; font-family:'JetBrains Mono',monospace; font-size:0.62rem; padding:2px 7px; border-radius:10px; margin-right:4px; background:var(--surface2); border:1px solid var(--border); color:var(--text-muted); }
+  .docs-tag.binomial { background:#1a7fc410; border-color:#1a7fc440; color:var(--accent4); }
+  .docs-tag.poisson  { background:#8b5cf610; border-color:#8b5cf640; color:#8b5cf6; }
+  .docs-tag.normal   { background:#0f9e6e10; border-color:#0f9e6e40; color:var(--accent); }
+  .docs-tag.t-dist   { background:#d9404010; border-color:#d9404040; color:var(--accent2); }
+</style>
+</head>
+<body>
+
+<!-- ── DOCS MODAL ── -->
+<!-- ── DOCS MODAL ── -->
+<div class="docs-overlay" id="docs-overlay" onclick="closeDocs(event)">
+  <div class="docs-panel" onclick="event.stopPropagation()">
+    <div class="docs-header">
+      <h2>Formulas &amp; Examples</h2>
+      <button class="docs-close" onclick="closeDocs()">✕ Close</button>
+    </div>
+    <div class="docs-tabs">
+      <button class="docs-tab active" onclick="docsTab(this,'tab-desc')">Descriptive</button>
+      <button class="docs-tab" onclick="docsTab(this,'tab-inf')">Inference</button>
+      <button class="docs-tab" onclick="docsTab(this,'tab-tests')">Significance Tests</button>
+      <button class="docs-tab" onclick="docsTab(this,'tab-spc-var')">SPC — Variables</button>
+      <button class="docs-tab" onclick="docsTab(this,'tab-spc-attr')">SPC — Attributes</button>
+    </div>
+    <div class="docs-body">
+
+      <!-- ── TAB: DESCRIPTIVE ── -->
+      <div class="docs-section active" id="tab-desc">
+        <h3>Mean, Median, Mode</h3>
+        <p>Measures of center summarise where data cluster.</p>
+        <div class="formula-box">
+          <span class="f-label">Sample Mean</span>
+          <span class="f-main">x̄ = (1/n) Σ xᵢ</span>
+          <span class="f-note">Sum of all values divided by count.</span>
+        </div>
+        <div class="formula-box">
+          <span class="f-label">Median</span>
+          <span class="f-main">Middle value after sorting (or average of two middle values)</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> Data = {3, 7, 7, 8, 12}. Mean = 37/5 = 7.4. Median = 7.</div>
+
+        <h3>Variance &amp; Standard Deviation</h3>
+        <div class="formula-box">
+          <span class="f-label">Sample Variance</span>
+          <span class="f-main">s² = Σ(xᵢ − x̄)² / (n − 1)</span>
+          <span class="f-note">Divides by n−1 (Bessel's correction) for unbiased estimate.</span>
+        </div>
+        <div class="formula-box">
+          <span class="f-label">Sample Std Dev</span>
+          <span class="f-main">s = √s²</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> {2, 4, 4, 4, 5, 5, 7, 9}. x̄ = 5, s² = 4, s = 2.</div>
+
+        <h3>Correlation (Pearson r)</h3>
+        <div class="formula-box">
+          <span class="f-label">Pearson r</span>
+          <span class="f-main">r = Σ(xᵢ−x̄)(yᵢ−ȳ) / √[Σ(xᵢ−x̄)² · Σ(yᵢ−ȳ)²]</span>
+          <span class="f-note">Ranges −1 to +1. |r| > 0.7 ≈ strong; 0.4–0.7 ≈ moderate; &lt; 0.4 ≈ weak.</span>
+        </div>
+
+        <h3>Simple Linear Regression</h3>
+        <div class="formula-box">
+          <span class="f-label">OLS Slope &amp; Intercept</span>
+          <span class="f-main">b₁ = Σ(xᵢ−x̄)(yᵢ−ȳ) / Σ(xᵢ−x̄)²</span>
+          <span class="f-main">b₀ = ȳ − b₁x̄</span>
+          <span class="f-main">R² = 1 − SS_Res / SS_Tot</span>
+          <span class="f-note">R² is proportion of variance in y explained by x.</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> Height vs. weight data. If b₁ = 0.9 kg/cm, for every 1 cm taller the predicted weight increases by 0.9 kg.</div>
+
+        <h3>Central Limit Theorem</h3>
+        <p>For a random sample of size n from any distribution with mean μ and finite variance σ²:</p>
+        <div class="formula-box">
+          <span class="f-main">x̄ ~ N(μ, σ²/n)  as n → ∞</span>
+          <span class="f-note">Standard error of the mean: SE = σ/√n. Rule of thumb: n ≥ 30 is usually sufficient.</span>
+        </div>
+      </div>
+
+      <!-- ── TAB: INFERENCE ── -->
+      <div class="docs-section" id="tab-inf">
+        <h3>One-Sample t Test / CI <span class="docs-tag t-dist">t-dist</span></h3>
+        <p>Tests whether the population mean equals a hypothesised value μ₀ when σ is unknown.</p>
+        <div class="formula-box">
+          <span class="f-label">Test Statistic</span>
+          <span class="f-main">t = (x̄ − μ₀) / (s/√n),  df = n − 1</span>
+          <span class="f-label" style="margin-top:8px">Confidence Interval</span>
+          <span class="f-main">x̄ ± t*(α/2, n−1) · s/√n</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> A sample of n=20 students has x̄=52.3, s=8.1. Testing H₀: μ=50. t=(52.3−50)/(8.1/√20) = 1.27, df=19, p≈0.22 → fail to reject at α=0.05.</div>
+
+        <h3>Two-Sample t Test / CI (Welch) <span class="docs-tag t-dist">t-dist</span></h3>
+        <p>Compares means of two independent groups without assuming equal variances.</p>
+        <div class="formula-box">
+          <span class="f-label">Test Statistic</span>
+          <span class="f-main">t = (x̄₁ − x̄₂) / √(s₁²/n₁ + s₂²/n₂)</span>
+          <span class="f-label" style="margin-top:8px">Welch–Satterthwaite df</span>
+          <span class="f-main">df = (s₁²/n₁ + s₂²/n₂)² / [(s₁²/n₁)²/(n₁−1) + (s₂²/n₂)²/(n₂−1)]</span>
+          <span class="f-label" style="margin-top:8px">95% CI for μ₁ − μ₂</span>
+          <span class="f-main">(x̄₁ − x̄₂) ± t*(α/2, df) · √(s₁²/n₁ + s₂²/n₂)</span>
+        </div>
+
+        <h3>One-Sample z Test / CI for Proportion <span class="docs-tag binomial">Binomial</span></h3>
+        <p>Tests H₀: p = p₀ for a single proportion when n is large (np₀ ≥ 5, n(1−p₀) ≥ 5).</p>
+        <div class="formula-box">
+          <span class="f-label">Test Statistic (under H₀)</span>
+          <span class="f-main">z = (p̂ − p₀) / √(p₀(1−p₀)/n)</span>
+          <span class="f-label" style="margin-top:8px">CI (uses p̂-based SE)</span>
+          <span class="f-main">p̂ ± z*(α/2) · √(p̂(1−p̂)/n)</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> 43 successes in 100 trials. p̂=0.43. Testing p₀=0.35. z=(0.43−0.35)/√(0.35·0.65/100) = 1.68, p≈0.093 → fail to reject at α=0.05.</div>
+
+        <h3>Two-Sample z Test / CI for Proportions <span class="docs-tag binomial">Binomial</span></h3>
+        <div class="formula-box">
+          <span class="f-label">Pooled SE (for test)</span>
+          <span class="f-main">p̂_pool = (x₁+x₂)/(n₁+n₂)</span>
+          <span class="f-main">z = (p̂₁ − p̂₂) / √(p̂_pool(1−p̂_pool)(1/n₁ + 1/n₂))</span>
+          <span class="f-label" style="margin-top:8px">CI (unpooled SE)</span>
+          <span class="f-main">(p̂₁−p̂₂) ± z*(α/2) · √(p̂₁(1−p̂₁)/n₁ + p̂₂(1−p̂₂)/n₂)</span>
+        </div>
+      </div>
+
+      <!-- ── TAB: SIGNIFICANCE TESTS ── -->
+      <div class="docs-section" id="tab-tests">
+        <h3>Chi-Square Goodness of Fit <span class="docs-tag normal">χ²</span></h3>
+        <p>Tests whether observed counts match a specified distribution (1-way table).</p>
+        <div class="formula-box">
+          <span class="f-label">Test Statistic</span>
+          <span class="f-main">χ² = Σ (Oᵢ − Eᵢ)² / Eᵢ,  df = k − 1</span>
+          <span class="f-note">Eᵢ = n · pᵢ (expected count). Condition: all Eᵢ ≥ 5.</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> Roll a die 60 times: observed {8,12,9,14,11,6}. H₀: fair die (each pᵢ=1/6, Eᵢ=10). χ²=4.4, df=5, p≈0.49 → fail to reject.</div>
+
+        <h3>Chi-Square Test of Independence <span class="docs-tag normal">χ²</span></h3>
+        <p>Tests whether two categorical variables are associated in an r×c contingency table.</p>
+        <div class="formula-box">
+          <span class="f-label">Expected Cell Count</span>
+          <span class="f-main">Eᵢⱼ = (Row i total × Col j total) / N</span>
+          <span class="f-label" style="margin-top:8px">Test Statistic</span>
+          <span class="f-main">χ² = Σᵢ Σⱼ (Oᵢⱼ − Eᵢⱼ)² / Eᵢⱼ,  df = (r−1)(c−1)</span>
+          <span class="f-note">Condition: all Eᵢⱼ ≥ 5 (or use Fisher's exact for small cells).</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> A 3×3 table of party affiliation × opinion. Large χ² → evidence of association between the two variables.</div>
+
+        <h3>One-Way ANOVA <span class="docs-tag normal">F-dist</span></h3>
+        <p>Tests H₀: μ₁ = μ₂ = ··· = μₖ for k ≥ 2 groups using the F ratio of between-group to within-group variance.</p>
+        <div class="formula-box">
+          <span class="f-label">Between-Group SS &amp; MS</span>
+          <span class="f-main">SSB = Σᵢ nᵢ(x̄ᵢ − x̄)²,  dfB = k−1,  MSB = SSB/dfB</span>
+          <span class="f-label" style="margin-top:8px">Within-Group SS &amp; MS</span>
+          <span class="f-main">SSW = Σᵢ Σⱼ (xᵢⱼ − x̄ᵢ)²,  dfW = N−k,  MSW = SSW/dfW</span>
+          <span class="f-label" style="margin-top:8px">F Statistic</span>
+          <span class="f-main">F = MSB / MSW  ~  F(k−1, N−k)  under H₀</span>
+          <span class="f-note">Post-hoc tests (Tukey, Bonferroni) needed to identify which pairs differ.</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> Three fertiliser treatments on crop yield. F=8.2, p=0.002 → at least one group mean differs.</div>
+      </div>
+
+      <!-- ── TAB: SPC VARIABLES ── -->
+      <div class="docs-section" id="tab-spc-var">
+        <p>Variables charts monitor <em>continuous</em> measurements. Use paired charts: one for location, one for spread.</p>
+
+        <h3>X-bar &amp; R Chart <span class="docs-tag normal">Normal</span></h3>
+        <div class="formula-box">
+          <span class="f-label">Centre Lines</span>
+          <span class="f-main">x̄̄ = mean of subgroup means,  R̄ = mean of subgroup ranges</span>
+          <span class="f-label" style="margin-top:8px">Control Limits (X-bar)</span>
+          <span class="f-main">UCL = x̄̄ + A₂R̄,  LCL = x̄̄ − A₂R̄</span>
+          <span class="f-label" style="margin-top:8px">Control Limits (R)</span>
+          <span class="f-main">UCL = D₄R̄,  LCL = D₃R̄</span>
+          <span class="f-note">A₂, D₃, D₄ are tabulated constants depending on subgroup size n. Use for n ≤ 10.</span>
+        </div>
+        <div class="example-box"><strong>Example (n=5):</strong> A₂=0.577, D₃=0, D₄=2.115. If x̄̄=50, R̄=8: UCL_x=54.62, LCL_x=45.38; UCL_R=16.92, LCL_R=0.</div>
+
+        <h3>X-bar &amp; S Chart <span class="docs-tag normal">Normal</span></h3>
+        <div class="formula-box">
+          <span class="f-label">Centre Lines</span>
+          <span class="f-main">x̄̄,  s̄ = mean of subgroup std devs</span>
+          <span class="f-label" style="margin-top:8px">Control Limits (S chart)</span>
+          <span class="f-main">UCL = B₄ · s̄,  LCL = B₃ · s̄</span>
+          <span class="f-label" style="margin-top:8px">σ̂ estimate</span>
+          <span class="f-main">σ̂ = s̄ / c₄</span>
+          <span class="f-note">B₃, B₄, c₄ depend on n. Preferred over R-chart for n &gt; 10 (R loses efficiency).</span>
+        </div>
+
+        <h3>Key SPC Constants</h3>
+        <div class="formula-box" style="overflow-x:auto">
+          <span class="f-label">Selected values by subgroup size n</span>
+          <table style="width:100%;border-collapse:collapse;font-size:0.7rem;margin-top:6px">
+            <tr style="color:var(--text-muted)"><th style="text-align:left;padding:3px 8px">n</th><th style="padding:3px 8px">A₂</th><th style="padding:3px 8px">D₃</th><th style="padding:3px 8px">D₄</th><th style="padding:3px 8px">B₃</th><th style="padding:3px 8px">B₄</th><th style="padding:3px 8px">c₄</th></tr>
+            <tr><td style="padding:3px 8px">2</td><td style="padding:3px 8px">1.880</td><td style="padding:3px 8px">0</td><td style="padding:3px 8px">3.267</td><td style="padding:3px 8px">0</td><td style="padding:3px 8px">3.267</td><td style="padding:3px 8px">0.7979</td></tr>
+            <tr><td style="padding:3px 8px">3</td><td style="padding:3px 8px">1.023</td><td style="padding:3px 8px">0</td><td style="padding:3px 8px">2.575</td><td style="padding:3px 8px">0</td><td style="padding:3px 8px">2.568</td><td style="padding:3px 8px">0.8862</td></tr>
+            <tr><td style="padding:3px 8px">4</td><td style="padding:3px 8px">0.729</td><td style="padding:3px 8px">0</td><td style="padding:3px 8px">2.282</td><td style="padding:3px 8px">0</td><td style="padding:3px 8px">2.266</td><td style="padding:3px 8px">0.9213</td></tr>
+            <tr><td style="padding:3px 8px">5</td><td style="padding:3px 8px">0.577</td><td style="padding:3px 8px">0</td><td style="padding:3px 8px">2.115</td><td style="padding:3px 8px">0.030</td><td style="padding:3px 8px">2.089</td><td style="padding:3px 8px">0.9400</td></tr>
+            <tr><td style="padding:3px 8px">7</td><td style="padding:3px 8px">0.419</td><td style="padding:3px 8px">0.076</td><td style="padding:3px 8px">1.924</td><td style="padding:3px 8px">0.118</td><td style="padding:3px 8px">1.882</td><td style="padding:3px 8px">0.9594</td></tr>
+            <tr><td style="padding:3px 8px">10</td><td style="padding:3px 8px">0.308</td><td style="padding:3px 8px">0.223</td><td style="padding:3px 8px">1.777</td><td style="padding:3px 8px">0.284</td><td style="padding:3px 8px">1.716</td><td style="padding:3px 8px">0.9727</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── TAB: SPC ATTRIBUTES ── -->
+      <div class="docs-section" id="tab-spc-attr">
+        <p>Attributes charts monitor <em>counts</em>. Choose based on whether you track <strong>defectives</strong> (whole units fail) or <strong>defects</strong> (individual nonconformities on a unit).</p>
+
+        <table style="width:100%;border-collapse:collapse;font-size:0.75rem;margin-bottom:16px">
+          <tr style="background:var(--surface2)">
+            <th style="padding:7px 10px;text-align:left;border:1px solid var(--border)">Chart</th>
+            <th style="padding:7px 10px;text-align:left;border:1px solid var(--border)">Tracks</th>
+            <th style="padding:7px 10px;text-align:left;border:1px solid var(--border)">Subgroup n</th>
+            <th style="padding:7px 10px;text-align:left;border:1px solid var(--border)">Distribution</th>
+          </tr>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid var(--border)">p</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Proportion defective</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Variable</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Binomial</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid var(--border)">np</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Count of defectives</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Constant</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Binomial</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid var(--border)">c</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Count of defects</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Constant (n=1 unit)</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Poisson</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid var(--border)">u</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Defects per unit</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Variable</td>
+            <td style="padding:6px 10px;border:1px solid var(--border)">Poisson</td>
+          </tr>
+        </table>
+
+        <h3>p-Chart <span class="docs-tag binomial">Binomial</span></h3>
+        <div class="formula-box">
+          <span class="f-main">p̄ = Σ defectives / Σ nᵢ</span>
+          <span class="f-main">UCL/LCL_i = p̄ ± 3√(p̄(1−p̄)/nᵢ)</span>
+          <span class="f-note">Limits vary per group because nᵢ varies. Condition: nᵢp̄ ≥ 5.</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> Inspect 50 units/day, find 4 defective. p̂=0.08. With p̄=0.08: UCL = 0.08 + 3√(0.08·0.92/50) = 0.08 + 0.115 = 0.195.</div>
+
+        <h3>np-Chart <span class="docs-tag binomial">Binomial</span></h3>
+        <div class="formula-box">
+          <span class="f-main">np̄ = p̄ · n  (n constant)</span>
+          <span class="f-main">UCL/LCL = np̄ ± 3√(np̄(1−p̄))</span>
+          <span class="f-note">Fixed limits — use only when every subgroup has the same n.</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> n=50, p̄=0.08 → np̄=4. UCL = 4 + 3√(4·0.92) = 4 + 5.75 = 9.75.</div>
+
+        <h3>c-Chart <span class="docs-tag poisson">Poisson</span></h3>
+        <div class="formula-box">
+          <span class="f-main">c̄ = Σ defects / k  (k = number of units)</span>
+          <span class="f-main">UCL/LCL = c̄ ± 3√c̄</span>
+          <span class="f-note">Each unit is its own group (n=1). Fixed limits. Use when inspection unit is the same each time.</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> 25 circuit boards, total defects=100. c̄=4. UCL = 4+3·2 = 10. LCL = max(0, 4−6) = 0.</div>
+
+        <h3>u-Chart <span class="docs-tag poisson">Poisson</span></h3>
+        <div class="formula-box">
+          <span class="f-main">ū = Σ defects / Σ nᵢ</span>
+          <span class="f-main">UCL/LCL_i = ū ± 3√(ū/nᵢ)</span>
+          <span class="f-note">Limits vary per group. u-chart : c-chart :: p-chart : np-chart.</span>
+        </div>
+        <div class="example-box"><strong>Example:</strong> Fabric rolls of varying length. Roll of 20m has 8 defects → u=0.4 defects/m. UCL = ū + 3√(ū/20).</div>
+      </div>
+
+    </div><!-- /docs-body -->
+  </div><!-- /docs-panel -->
+</div><!-- /docs-overlay -->
+
+<header>
+  <div class="logo-area">
+    <h1>Stat<em>Lab</em></h1>
+    <p>Interactive Statistical Methods Explorer</p>
+  </div>
+  <button class="docs-launch-btn" onclick="openDocs()">📖 Formulas &amp; Examples</button>
+</header>
+
+<!-- ── APP SELECTOR BAR ── -->
+<div class="selector-bar">
+  <span class="selector-label">App:</span>
+  <div class="app-select-wrap">
+    <select class="app-select" id="app-select" onchange="showApp(this.value)">
+    <optgroup label="── Core Methods ──">
+      <option value="card-desc">Descriptive Statistics</option>
+      <option value="card-corr">Correlation Explorer</option>
+      <option value="card-clt">Central Limit Theorem</option>
+      <option value="card-ht">Hypothesis Testing (z)</option>
+      <option value="card-reg">Linear Regression</option>
+    </optgroup>
+    <optgroup label="── SPC Charts ──">
+      <option value="card-xbarr">X-bar & R Chart</option>
+      <option value="card-xbars">X-bar & S Chart</option>
+      <option value="card-pchart">p-Chart</option>
+      <option value="card-npchart">np-Chart</option>
+      <option value="card-cchart">c-Chart</option>
+      <option value="card-uchart">u-Chart</option>
+    </optgroup>
+    <optgroup label="── Inference ──">
+      <option value="card-t1">One-Sample t Test / CI</option>
+      <option value="card-t2">Two-Sample t Test / CI</option>
+      <option value="card-z1p">One-Sample z for Proportion</option>
+      <option value="card-z2p">Two-Sample z for Proportions</option>
+      <option value="card-gof">Chi-Square Goodness of Fit</option>
+      <option value="card-chi2">Chi-Square Independence</option>
+      <option value="card-anova">One-Way ANOVA</option>
+    </optgroup>
+    </select>
+  </div>
+  <button class="nav-arrow" id="btn-prev" onclick="stepApp(-1)" title="Previous">&#8592;</button>
+  <button class="nav-arrow" id="btn-next" onclick="stepApp(1)"  title="Next">&#8594;</button>
+  <span class="group-chip core" id="group-chip">Core Methods</span>
+</div>
+
+<!-- ── APP STAGE ── -->
+<div class="app-stage">
+  <div class="app-pane active" id="pane-card-desc" data-group="Core Methods" data-gcls="core">
+    <div class="app-card" id="card-desc">
+      <div class="app-header">
+        <div class="app-icon" style="background:#0f9e6e18">📊</div>
+        <div><h3>Descriptive Statistics</h3><p>Generate samples and inspect mean, median, std dev</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>N =</label>
+          <input type="range" id="desc-n" min="10" max="300" value="80">
+          <input type="number" id="desc-n-val" value="80" min="10" max="300" style="width:58px">
+          <select id="desc-dist">
+            <option value="normal">Normal</option>
+            <option value="skew">Right-skewed</option>
+            <option value="bimodal">Bimodal</option>
+            <option value="uniform">Uniform</option>
+          </select>
+        </div>
+        <canvas id="desc-canvas" width="500" height="160"></canvas>
+        <div class="stats-row" id="desc-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-corr" data-group="Core Methods" data-gcls="core">
+    <div class="app-card" id="card-corr">
+      <div class="app-header">
+        <div class="app-icon" style="background:#8b5cf618">🔗</div>
+        <div><h3>Correlation Explorer</h3><p>Set ρ and observe how sample r varies with n</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>ρ =</label>
+          <input type="range" id="corr-rho" min="-100" max="100" value="70" oninput="corrUpdate()">
+          <span id="corr-rho-val" style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--accent);min-width:36px">0.70</span>
+          <label>n =</label>
+          <input type="range" id="corr-n" min="10" max="200" value="50" oninput="corrUpdate()">
+          <span id="corr-n-val" style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--text-dim);min-width:28px">50</span>
+        </div>
+        <canvas id="corr-canvas" width="500" height="170" style="height:170px"></canvas>
+        <div class="stats-row" id="corr-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-clt" data-group="Core Methods" data-gcls="core">
+    <div class="app-card" id="card-clt">
+      <div class="app-header">
+        <div class="app-icon" style="background:#c47d0018">🔔</div>
+        <div><h3>Central Limit Theorem</h3><p>Sample means converge to normal as n grows</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>Sample size n =</label>
+          <input type="range" id="clt-n" min="1" max="50" value="5" oninput="cltUpdate()">
+          <input type="number" id="clt-n-val" value="5" min="1" max="50" style="width:52px">
+          <select id="clt-dist" onchange="cltUpdate()">
+            <option value="uniform">Uniform</option>
+            <option value="exp">Exponential</option>
+            <option value="bimodal">Bimodal</option>
+          </select>
+        </div>
+        <canvas id="clt-canvas" width="500" height="160"></canvas>
+        <p class="clt-pill">Distribution of 2000 sample means</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-ht" data-group="Core Methods" data-gcls="core">
+    <div class="app-card" id="card-ht">
+      <div class="app-header">
+        <div class="app-icon" style="background:#1a7fc418">⚖️</div>
+        <div><h3>Hypothesis Testing</h3><p>One-sample z-test: visualise the rejection region</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>μ₀ =</label>
+          <input type="number" id="ht-mu0" value="100" style="width:56px">
+          <label>x̄ =</label>
+          <input type="number" id="ht-xbar" value="104" style="width:56px">
+          <label>σ =</label>
+          <input type="number" id="ht-sigma" value="15" style="width:52px">
+          <label>n =</label>
+          <input type="number" id="ht-n" value="30" style="width:52px">
+          <button class="btn primary" onclick="htDraw()">Run</button>
+        </div>
+        <canvas id="ht-canvas" width="500" height="155" style="height:155px"></canvas>
+        <div class="stats-row" id="ht-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-reg" data-group="Core Methods" data-gcls="core">
+    <div class="app-card" id="card-reg">
+      <div class="app-header">
+        <div class="app-icon" style="background:#d9404018">📈</div>
+        <div><h3>Linear Regression</h3><p>Click the chart to place points and fit a least-squares line in real time</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <button class="btn" onclick="regClear()">Clear</button>
+          <button class="btn" onclick="regAddNoise()">Add noisy data</button>
+          <span id="reg-eqn" style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:var(--accent);margin-left:auto;"></span>
+        </div>
+        <canvas id="reg-canvas" width="500" height="200" style="height:200px;cursor:crosshair;"></canvas>
+        <div class="stats-row" id="reg-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-xbarr" data-group="SPC Charts" data-gcls="spc">
+    <div class="app-card" id="card-xbarr">
+      <div class="app-header">
+        <div class="app-icon" style="background:#0f9e6e18">📉</div>
+        <div><h3>X-bar &amp; R Chart</h3><p>Monitor process mean and range — classic pair for subgroups of continuous measurements</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>Subgroup n =</label>
+          <input type="range" id="xbar-n" min="2" max="10" value="5" oninput="xbarUpdate()">
+          <input type="number" id="xbar-n-val" value="5" style="width:50px">
+          <label>Groups k =</label>
+          <input type="range" id="xbar-k" min="10" max="30" value="20" oninput="xbarUpdate()">
+          <input type="number" id="xbar-k-val" value="20" style="width:50px">
+          <label>Shift at group #</label>
+          <input type="number" id="xbar-shift" value="0" min="0" max="30" style="width:52px" placeholder="0=off">
+          <button class="btn primary" onclick="xbarUpdate()">Generate</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div><div class="chart-sublabel">X-bar Chart (subgroup means)</div>
+            <canvas id="xbar-canvas" width="400" height="165" style="height:165px"></canvas></div>
+          <div><div class="chart-sublabel">R Chart (subgroup ranges)</div>
+            <canvas id="r-canvas" width="400" height="165" style="height:165px"></canvas></div>
+        </div>
+        <div class="stats-row" id="xbar-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-xbars" data-group="SPC Charts" data-gcls="spc">
+    <div class="app-card" id="card-xbars">
+      <div class="app-header">
+        <div class="app-icon" style="background:#1a7fc418">📐</div>
+        <div><h3>X-bar &amp; S Chart</h3><p>Monitor mean and std dev — preferred for larger subgroups (n &gt; 10)</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>n =</label>
+          <input type="range" id="schart-n" min="5" max="20" value="10" oninput="sChartUpdate()">
+          <input type="number" id="schart-n-val" value="10" style="width:50px">
+          <label>k =</label>
+          <input type="range" id="schart-k" min="10" max="30" value="20" oninput="sChartUpdate()">
+          <input type="number" id="schart-k-val" value="20" style="width:50px">
+          <button class="btn primary" onclick="sChartUpdate()">Generate</button>
+        </div>
+        <div class="chart-sublabel">S Chart (within-subgroup std dev)</div>
+        <canvas id="schart-canvas" width="400" height="168" style="height:168px"></canvas>
+        <div class="stats-row" id="schart-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-pchart" data-group="SPC Charts" data-gcls="spc">
+    <div class="app-card" id="card-pchart">
+      <div class="app-header">
+        <div class="app-icon" style="background:#d9404018">📋</div>
+        <div><h3>p-Chart</h3><p>Proportion nonconforming — variable subgroup size, control limits vary per group</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>True p =</label>
+          <input type="range" id="pchart-p" min="1" max="30" value="8" oninput="pChartUpdate()">
+          <span id="pchart-p-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--accent);min-width:34px">0.08</span>
+          <label>Avg n =</label>
+          <input type="range" id="pchart-n" min="20" max="200" value="50" oninput="pChartUpdate()">
+          <span id="pchart-n-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--text-dim);min-width:28px">50</span>
+          <button class="btn primary" onclick="pChartUpdate()">Generate</button>
+        </div>
+        <div class="chart-sublabel">p-Chart (proportion defective, variable limits)</div>
+        <canvas id="pchart-canvas" width="400" height="168" style="height:168px"></canvas>
+        <div class="stats-row" id="pchart-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-npchart" data-group="SPC Charts" data-gcls="spc">
+    <div class="app-card" id="card-npchart">
+      <div class="app-header">
+        <div class="app-icon" style="background:#0f9e6e18">🔢</div>
+        <div><h3>np-Chart</h3><p>Count of nonconforming items — constant subgroup size, fixed control limits</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>True p =</label>
+          <input type="range" id="npchart-p" min="1" max="30" value="8" oninput="npChartUpdate()">
+          <span id="npchart-p-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--accent);min-width:34px">0.08</span>
+          <label>n =</label>
+          <input type="range" id="npchart-n" min="20" max="300" value="50" oninput="npChartUpdate()">
+          <span id="npchart-n-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--text-dim);min-width:28px">50</span>
+          <button class="btn primary" onclick="npChartUpdate()">Generate</button>
+        </div>
+        <div class="chart-sublabel">np-Chart (count of defectives, constant n)</div>
+        <canvas id="npchart-canvas" width="400" height="168" style="height:168px"></canvas>
+        <div class="stats-row" id="npchart-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-cchart" data-group="SPC Charts" data-gcls="spc">
+    <div class="app-card" id="card-cchart">
+      <div class="app-header">
+        <div class="app-icon" style="background:#8b5cf618">🔵</div>
+        <div><h3>c-Chart</h3><p>Count of defects per unit — each inspected item is its own group (n = 1)</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>True c =</label>
+          <input type="range" id="cchart-c" min="1" max="20" value="4" oninput="cChartUpdate()">
+          <span id="cchart-c-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--accent);min-width:34px">4.0</span>
+          <label>Items k =</label>
+          <input type="range" id="cchart-k" min="10" max="40" value="25" oninput="cChartUpdate()">
+          <span id="cchart-k-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--text-dim);min-width:28px">25</span>
+          <button class="btn primary" onclick="cChartUpdate()">Generate</button>
+        </div>
+        <div class="chart-sublabel">c-Chart (defect count per item, Poisson, fixed limits)</div>
+        <canvas id="cchart-canvas" width="400" height="168" style="height:168px"></canvas>
+        <div class="stats-row" id="cchart-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-uchart" data-group="SPC Charts" data-gcls="spc">
+    <div class="app-card" id="card-uchart">
+      <div class="app-header">
+        <div class="app-icon" style="background:#c47d0018">🔣</div>
+        <div><h3>u-Chart</h3><p>Defects per unit — variable subgroup size, tracks rate of nonconformities (not items)</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>True u =</label>
+          <input type="range" id="uchart-u" min="1" max="20" value="4" oninput="uChartUpdate()">
+          <span id="uchart-u-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--accent);min-width:34px">4.0</span>
+          <label>Avg n =</label>
+          <input type="range" id="uchart-n" min="5" max="100" value="20" oninput="uChartUpdate()">
+          <span id="uchart-n-val" style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;color:var(--text-dim);min-width:28px">20</span>
+          <button class="btn primary" onclick="uChartUpdate()">Generate</button>
+        </div>
+        <div class="chart-sublabel">u-Chart (defects per unit, variable limits)</div>
+        <canvas id="uchart-canvas" width="400" height="168" style="height:168px"></canvas>
+        <div class="stats-row" id="uchart-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-t1" data-group="Inference" data-gcls="inf">
+    <div class="app-card" id="card-t1">
+      <div class="app-header">
+        <div class="app-icon" style="background:#1a7fc418">🎯</div>
+        <div><h3>One-Sample t Test / CI</h3><p>Test μ = μ₀ or build a CI — unknown σ, uses t distribution</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>x̄ =</label><input type="number" id="t1-xbar" value="52.3" style="width:64px">
+          <label>s =</label><input type="number" id="t1-s" value="8.1" style="width:58px">
+          <label>n =</label><input type="number" id="t1-n" value="20" style="width:52px">
+          <label>μ₀ =</label><input type="number" id="t1-mu0" value="50" style="width:58px">
+          <label>α =</label>
+          <select id="t1-alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select>
+          <select id="t1-tail"><option value="two">Two-tailed</option><option value="right">Right-tailed</option><option value="left">Left-tailed</option></select>
+        </div>
+        <div class="inf-result" id="t1-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-t2" data-group="Inference" data-gcls="inf">
+    <div class="app-card" id="card-t2">
+      <div class="app-header">
+        <div class="app-icon" style="background:#d9404018">⚡</div>
+        <div><h3>Two-Sample t Test / CI</h3><p>Compare two independent group means — Welch's t (unequal variances)</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>Group 1:</label>
+          <label>x̄₁=</label><input type="number" id="t2-xbar1" value="54.2" style="width:58px">
+          <label>s₁=</label><input type="number" id="t2-s1" value="9.0" style="width:52px">
+          <label>n₁=</label><input type="number" id="t2-n1" value="25" style="width:48px">
+        </div>
+        <div class="control-row">
+          <label>Group 2:</label>
+          <label>x̄₂=</label><input type="number" id="t2-xbar2" value="50.1" style="width:58px">
+          <label>s₂=</label><input type="number" id="t2-s2" value="7.5" style="width:52px">
+          <label>n₂=</label><input type="number" id="t2-n2" value="22" style="width:48px">
+          <label>α =</label>
+          <select id="t2-alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select>
+          <select id="t2-tail"><option value="two">Two-tailed</option><option value="right">Right-tailed</option><option value="left">Left-tailed</option></select>
+        </div>
+        <div class="inf-result" id="t2-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-z1p" data-group="Inference" data-gcls="inf">
+    <div class="app-card" id="card-z1p">
+      <div class="app-header">
+        <div class="app-icon" style="background:#0f9e6e18">📐</div>
+        <div><h3>One-Sample z Test / CI for Proportion</h3><p>Test p = p₀ or build a CI for a single proportion</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>x =</label><input type="number" id="z1p-x" value="43" style="width:58px">
+          <label>n =</label><input type="number" id="z1p-n" value="100" style="width:58px">
+          <label>p₀ =</label><input type="number" id="z1p-p0" value="0.35" step="0.01" style="width:62px">
+          <label>α =</label>
+          <select id="z1p-alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select>
+          <select id="z1p-tail"><option value="two">Two-tailed</option><option value="right">Right-tailed</option><option value="left">Left-tailed</option></select>
+        </div>
+        <div class="inf-result" id="z1p-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-z2p" data-group="Inference" data-gcls="inf">
+    <div class="app-card" id="card-z2p">
+      <div class="app-header">
+        <div class="app-icon" style="background:#c47d0018">📊</div>
+        <div><h3>Two-Sample z Test / CI for Proportions</h3><p>Compare two independent proportions</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>Group 1:</label>
+          <label>x₁=</label><input type="number" id="z2p-x1" value="43" style="width:52px">
+          <label>n₁=</label><input type="number" id="z2p-n1" value="100" style="width:52px">
+          <label>Group 2:</label>
+          <label>x₂=</label><input type="number" id="z2p-x2" value="55" style="width:52px">
+          <label>n₂=</label><input type="number" id="z2p-n2" value="120" style="width:52px">
+          <label>α =</label>
+          <select id="z2p-alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select>
+          <select id="z2p-tail"><option value="two">Two-tailed</option><option value="right">Right-tailed</option><option value="left">Left-tailed</option></select>
+        </div>
+        <div class="inf-result" id="z2p-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-gof" data-group="Inference" data-gcls="inf">
+    <div class="app-card" id="card-gof">
+      <div class="app-header">
+        <div class="app-icon" style="background:#8b5cf618">χ²</div>
+        <div><h3>Chi-Square Goodness of Fit</h3><p>Test whether observed counts match expected proportions (1-way table)</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>Observed counts (comma-separated):</label>
+        </div>
+        <div class="control-row">
+          <input type="text" id="gof-obs" value="30, 25, 20, 15, 10" style="width:200px;font-family:'JetBrains Mono',monospace;font-size:0.72rem">
+          <label>Expected proportions (leave blank for equal):</label>
+          <input type="text" id="gof-exp" value="" placeholder="e.g. 0.3,0.25,0.2,0.15,0.1" style="width:220px;font-family:'JetBrains Mono',monospace;font-size:0.72rem">
+          <label>α =</label>
+          <select id="gof-alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select>
+          <button class="btn primary" onclick="gofRun()">Run</button>
+        </div>
+        <div class="inf-result" id="gof-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-chi2" data-group="Inference" data-gcls="inf">
+    <div class="app-card" id="card-chi2">
+      <div class="app-header">
+        <div class="app-icon" style="background:#d9404018">χ²</div>
+        <div><h3>Chi-Square Test of Independence</h3><p>Test association between two categorical variables (r × c contingency table)</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>Rows (groups), one per line — values comma-separated:</label>
+        </div>
+        <textarea id="chi2-table" rows="4" style="width:100%;font-family:'JetBrains Mono',monospace;font-size:0.72rem;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);resize:vertical;outline:none">30, 10, 5
+20, 25, 15
+8, 12, 30</textarea>
+        <div class="control-row" style="margin-top:10px">
+          <label>α =</label>
+          <select id="chi2-alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select>
+          <button class="btn primary" onclick="chi2Run()">Run</button>
+        </div>
+        <div class="inf-result" id="chi2-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-pane" id="pane-card-anova" data-group="Inference" data-gcls="inf">
+    <div class="app-card" id="card-anova">
+      <div class="app-header">
+        <div class="app-icon" style="background:#1a7fc418">📈</div>
+        <div><h3>One-Way ANOVA</h3><p>Test equality of means across ≥ 2 groups — F test with ANOVA table and dot plot</p></div>
+      </div>
+      <div class="app-body">
+        <div class="control-row">
+          <label>Groups (one per line, comma-separated values):</label>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+          <div>
+            <textarea id="anova-data" rows="5" style="width:100%;font-family:'JetBrains Mono',monospace;font-size:0.72rem;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);resize:vertical;outline:none">23, 25, 28, 22, 26
+30, 29, 35, 31, 28
+18, 20, 22, 19, 21</textarea>
+            <div class="control-row" style="margin-top:8px">
+              <label>α =</label>
+              <select id="anova-alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select>
+              <button class="btn primary" onclick="anovaRun()">Run</button>
+            </div>
+            <div class="inf-result" id="anova-result"></div>
+          </div>
+          <div>
+            <div class="chart-sublabel">Dot Plot — group means highlighted</div>
+            <canvas id="anova-canvas" width="400" height="220" style="height:220px;border-radius:8px"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app-stage -->
+
+<script>
+// ── APP SWITCHER ──
+const APP_ORDER = [
+  'card-desc','card-corr','card-clt','card-ht','card-reg',
+  'card-xbarr','card-xbars','card-pchart','card-npchart','card-cchart','card-uchart',
+  'card-t1','card-t2','card-z1p','card-z2p','card-gof','card-chi2','card-anova'
+];
+
+let currentApp = 'card-desc';
+
+function showApp(id) {
+  // Hide all panes
+  document.querySelectorAll('.app-pane').forEach(p => p.classList.remove('active'));
+  // Show target
+  const pane = document.getElementById('pane-' + id);
+  if (!pane) return;
+  pane.classList.add('active');
+  currentApp = id;
+  // Sync select
+  document.getElementById('app-select').value = id;
+  // Update group chip
+  const chip = document.getElementById('group-chip');
+  chip.textContent = pane.dataset.group;
+  chip.className = 'group-chip ' + pane.dataset.gcls;
+  // Update prev/next buttons
+  const idx = APP_ORDER.indexOf(id);
+  document.getElementById('btn-prev').disabled = idx <= 0;
+  document.getElementById('btn-next').disabled = idx >= APP_ORDER.length - 1;
+  // Scroll to top of stage
+  document.querySelector('.selector-bar').scrollIntoView({behavior:'smooth', block:'nearest'});
+  // Re-render canvas-based apps
+  setTimeout(() => rerenderApp(id), 30);
+}
+
+function stepApp(dir) {
+  const idx = APP_ORDER.indexOf(currentApp);
+  const next = idx + dir;
+  if (next >= 0 && next < APP_ORDER.length) showApp(APP_ORDER[next]);
+}
+
+function rerenderApp(id) {
+  const renders = {
+    'card-desc':    () => descGenerate(),
+    'card-corr':    () => corrUpdate(),
+    'card-clt':     () => cltUpdate(),
+    'card-ht':      () => htDraw(),
+    'card-reg':     () => regDraw(),
+    'card-xbarr':   () => xbarUpdate(),
+    'card-xbars':   () => sChartUpdate(),
+    'card-pchart':  () => pChartUpdate(),
+    'card-npchart': () => npChartUpdate(),
+    'card-cchart':  () => cChartUpdate(),
+    'card-uchart':  () => uChartUpdate(),
+    'card-anova':   () => anovaRun(),
+  };
+  if (renders[id]) renders[id]();
+}
+
+// Init
+showApp('card-desc');
+
+// ════════════════════════════════════
+//  UTILITIES
+// ════════════════════════════════════
+const rng = () => Math.random();
+function randn() {
+  let u=0,v=0;
+  while(!u)u=rng(); while(!v)v=rng();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
+function variance(a){ const m=mean(a); return a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1); }
+const stddev = a => Math.sqrt(variance(a));
+function median(a){ const s=[...a].sort((a,b)=>a-b),m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+const normalPDF = (x,mu=0,sigma=1) => Math.exp(-0.5*((x-mu)/sigma)**2)/(sigma*Math.sqrt(2*Math.PI));
+function normCDF(z){
+  const t=1/(1+0.2316419*Math.abs(z));
+  const p=t*(0.31938153+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+1.330274429*t))));
+  const a=1-normalPDF(z)*p;
+  return z>=0?a:1-a;
+}
+
+// SPC constants indexed by subgroup size n (valid 2..20)
+const SPC_A2 = [0,0,1.880,1.023,0.729,0.577,0.483,0.419,0.373,0.337,0.308];
+const SPC_D3 = [0,0,0,0,0,0,0,0.076,0.136,0.184,0.223];
+const SPC_D4 = [0,0,3.267,2.575,2.282,2.115,2.004,1.924,1.864,1.816,1.777];
+const SPC_B3 = [0,0,0,0,0,0,0.030,0.118,0.185,0.239,0.284,0.321,0.354,0.382,0.406,0.428,0.448,0.466,0.482,0.497,0.510];
+const SPC_B4 = [0,0,3.267,2.568,2.266,2.089,1.970,1.882,1.815,1.761,1.716,1.679,1.646,1.618,1.594,1.572,1.552,1.534,1.518,1.503,1.490];
+const SPC_c4 = [0,0,0.7979,0.8862,0.9213,0.9400,0.9515,0.9594,0.9650,0.9693,0.9727,0.9754,0.9776,0.9794,0.9810,0.9823,0.9835,0.9845,0.9854,0.9862,0.9869];
+
+const C = {
+  bg:'#f0f2f7', surface:'#e8ebf2', border:'#d0d5e4',
+  accent:'#0f9e6e', accent2:'#d94040', accent3:'#c47d00', accent4:'#1a7fc4',
+  text:'#1a1e2e', dim:'#4a5270', muted:'#8892aa'
+};
+
+function getCanvas(id){
+  const el=document.getElementById(id);
+  el.width=el.parentElement.clientWidth-4;
+  const ctx=el.getContext('2d');
+  ctx.fillStyle=C.surface; ctx.fillRect(0,0,el.width,el.height);
+  return [el,ctx];
+}
+
+const pill = (label,value,color=C.accent) =>
+  `<div class="stat-pill">${label}: <span style="color:${color}">${value}</span></div>`;
+
+// Generic control chart renderer
+function drawControlChart(ctx, W, H, points, lines){
+  const pad={l:44,r:12,t:16,b:26};
+  const allV=points.map(p=>p.v).concat(lines.map(l=>l.y));
+  let lo=Math.min(...allV), hi=Math.max(...allV);
+  const mg=(hi-lo)*0.3||0.5; lo-=mg; hi+=mg;
+  const xs=i=>pad.l+(i/(points.length-1))*(W-pad.l-pad.r);
+  const ys=v=>pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
+
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle=C.border; ctx.lineWidth=0.5; ctx.setLineDash([]);
+  [0,0.25,0.5,0.75,1].forEach(t=>{
+    const y=pad.t+t*(H-pad.t-pad.b);
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+  });
+
+  lines.forEach(({y,col,dash,label})=>{
+    ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.setLineDash(dash||[]);
+    ctx.beginPath(); ctx.moveTo(pad.l,ys(y)); ctx.lineTo(W-pad.r,ys(y)); ctx.stroke();
+    ctx.setLineDash([]);
+    if(label){ ctx.fillStyle=col; ctx.font='600 9px JetBrains Mono'; ctx.fillText(label,pad.l+3,ys(y)-3); }
+  });
+
+  // connecting line
+  ctx.strokeStyle=C.accent4+'99'; ctx.lineWidth=1.5; ctx.setLineDash([]);
+  ctx.beginPath();
+  points.forEach((p,i)=>i===0?ctx.moveTo(xs(i),ys(p.v)):ctx.lineTo(xs(i),ys(p.v)));
+  ctx.stroke();
+
+  // dots
+  points.forEach((p,i)=>{
+    ctx.beginPath(); ctx.arc(xs(i),ys(p.v),4,0,Math.PI*2);
+    ctx.fillStyle=p.ooc?C.accent2:C.accent4; ctx.fill();
+    if(p.ooc){ ctx.strokeStyle=C.accent2; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(xs(i),ys(p.v),6.5,0,Math.PI*2); ctx.stroke(); }
+  });
+
+  // y-axis
+  ctx.fillStyle=C.muted; ctx.font='9px JetBrains Mono'; ctx.textAlign='right';
+  [0,0.5,1].forEach(t=>ctx.fillText((lo+t*(hi-lo)).toFixed(2),pad.l-4,ys(lo+t*(hi-lo))+3));
+  ctx.textAlign='left';
+  // x-axis ticks
+  ctx.fillStyle=C.muted; ctx.font='9px JetBrains Mono';
+  [0,Math.floor(points.length/4),Math.floor(points.length/2),
+   Math.floor(3*points.length/4),points.length-1].forEach(i=>ctx.fillText(i+1,xs(i)-4,H-7));
+}
+
+
+// ════════════════════════════════════
+//  1. DESCRIPTIVE STATS
+// ════════════════════════════════════
+function sampleDist(n,dist){
+  const d=[];
+  for(let i=0;i<n;i++){
+    if(dist==='normal') d.push(randn()*15+50);
+    else if(dist==='skew') d.push(Math.abs(randn()*8)+Math.abs(randn()*8)+20);
+    else if(dist==='bimodal') d.push(rng()<0.5?randn()*6+30:randn()*6+70);
+    else d.push(rng()*80+10);
+  }
+  return d;
+}
+
+function descGenerate(){
+  const n=+document.getElementById('desc-n').value;
+  const dist=document.getElementById('desc-dist').value;
+  const data=sampleDist(n,dist);
+  const [canvas,ctx]=getCanvas('desc-canvas');
+  const W=canvas.width, H=canvas.height;
+  const pad={l:34,r:10,t:12,b:26};
+  const bins=20, lo=Math.min(...data), hi=Math.max(...data);
+  const bw=(hi-lo)/bins;
+  const counts=new Array(bins).fill(0);
+  data.forEach(v=>{ counts[Math.min(Math.floor((v-lo)/bw),bins-1)]++; });
+  const maxC=Math.max(...counts);
+  const xScale=v=>pad.l+((v-lo)/(hi-lo))*(W-pad.l-pad.r);
+  const yScale=v=>H-pad.b-(v/maxC)*(H-pad.t-pad.b);
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle=C.border; ctx.lineWidth=0.5;
+  [0.25,0.5,0.75,1].forEach(t=>{ const y=H-pad.b-t*(H-pad.t-pad.b); ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke(); });
+  counts.forEach((c,i)=>{
+    const x=xScale(lo+i*bw), x2=xScale(lo+(i+1)*bw), y=yScale(c);
+    ctx.fillStyle=C.accent+'40'; ctx.fillRect(x,y,x2-x-1,H-pad.b-y);
+    ctx.strokeStyle=C.accent; ctx.lineWidth=1; ctx.strokeRect(x,y,x2-x-1,H-pad.b-y);
+  });
+  const m=mean(data), med=median(data);
+  [{v:m,col:C.accent,lbl:'mean'},{v:med,col:C.accent3,lbl:'median'}].forEach(({v,col,lbl})=>{
+    ctx.strokeStyle=col; ctx.lineWidth=2; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(xScale(v),pad.t); ctx.lineTo(xScale(v),H-pad.b); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle=col; ctx.font='600 9px JetBrains Mono';
+    ctx.fillText(lbl,xScale(v)+3,pad.t+10);
+  });
+  ctx.fillStyle=C.muted; ctx.font='9px JetBrains Mono'; ctx.textAlign='center';
+  [0,0.25,0.5,0.75,1].forEach(t=>ctx.fillText((lo+t*(hi-lo)).toFixed(0),xScale(lo+t*(hi-lo)),H-8));
+  ctx.textAlign='left';
+  const sd=stddev(data);
+  document.getElementById('desc-stats').innerHTML=
+    pill('n',n)+pill('mean',m.toFixed(2))+pill('median',med.toFixed(2))+
+    pill('SD',sd.toFixed(2),C.accent3)+pill('range',(hi-lo).toFixed(1),C.dim);
+}
+document.getElementById('desc-n').oninput=function(){ document.getElementById('desc-n-val').value=this.value; descGenerate(); };
+document.getElementById('desc-n-val').oninput=function(){ document.getElementById('desc-n').value=this.value; descGenerate(); };
+document.getElementById('desc-dist').oninput=descGenerate;
+descGenerate();
+
+
+// ════════════════════════════════════
+//  2. CORRELATION
+// ════════════════════════════════════
+function corrUpdate(){
+  const rho=document.getElementById('corr-rho').value/100;
+  const n=+document.getElementById('corr-n').value;
+  document.getElementById('corr-rho-val').textContent=rho.toFixed(2);
+  document.getElementById('corr-n-val').textContent=n;
+  const pts=[];
+  for(let i=0;i<n;i++){ const z1=randn(),z2=randn(); pts.push({x:z1,y:rho*z1+Math.sqrt(1-rho*rho)*z2}); }
+  const mx=mean(pts.map(p=>p.x)), my=mean(pts.map(p=>p.y));
+  const num=pts.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0);
+  const den=Math.sqrt(pts.reduce((s,p)=>s+(p.x-mx)**2,0)*pts.reduce((s,p)=>s+(p.y-my)**2,0));
+  const r=den?num/den:0;
+  const [canvas,ctx]=getCanvas('corr-canvas');
+  const W=canvas.width, H=canvas.height;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
+  const pad=28;
+  const allX=pts.map(p=>p.x), allY=pts.map(p=>p.y);
+  const lo={x:Math.min(...allX)-0.3,y:Math.min(...allY)-0.3};
+  const hi={x:Math.max(...allX)+0.3,y:Math.max(...allY)+0.3};
+  const xs=v=>pad+((v-lo.x)/(hi.x-lo.x))*(W-2*pad);
+  const ys=v=>H-pad-((v-lo.y)/(hi.y-lo.y))*(H-2*pad);
+  ctx.strokeStyle=C.border; ctx.lineWidth=0.5;
+  [-2,-1,0,1,2].forEach(v=>{
+    ctx.beginPath(); ctx.moveTo(xs(v),pad); ctx.lineTo(xs(v),H-pad); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad,ys(v)); ctx.lineTo(W-pad,ys(v)); ctx.stroke();
+  });
+  const b=num/pts.reduce((s,p)=>s+(p.x-mx)**2,0), a=my-b*mx;
+  ctx.strokeStyle='#8b5cf6'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(xs(lo.x),ys(a+b*lo.x)); ctx.lineTo(xs(hi.x),ys(a+b*hi.x)); ctx.stroke();
+  pts.forEach(p=>{ ctx.beginPath(); ctx.arc(xs(p.x),ys(p.y),3.5,0,Math.PI*2); ctx.fillStyle=C.accent4+'bb'; ctx.fill(); });
+  ctx.strokeStyle=C.muted+'88'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad,ys(0)); ctx.lineTo(W-pad,ys(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xs(0),pad); ctx.lineTo(xs(0),H-pad); ctx.stroke();
+  const col=Math.abs(r)>0.7?C.accent:Math.abs(r)>0.4?C.accent3:C.accent2;
+  document.getElementById('corr-stats').innerHTML=
+    pill('\u03c1 (true)',rho.toFixed(2),C.accent)+pill('r (sample)',r.toFixed(4),col)+
+    pill('r\u00b2',(r*r).toFixed(4),C.dim)+pill('n',n);
+}
+document.getElementById('corr-rho').oninput=corrUpdate;
+document.getElementById('corr-n').oninput=corrUpdate;
+corrUpdate();
+
+
+// ════════════════════════════════════
+//  3. CLT
+// ════════════════════════════════════
+function cltUpdate(){
+  const n=+document.getElementById('clt-n').value;
+  document.getElementById('clt-n-val').value=n;
+  const dist=document.getElementById('clt-dist').value;
+  function draw(){ if(dist==='uniform')return rng()*10; if(dist==='exp')return-Math.log(rng()); return rng()<0.5?rng()*2:7+rng()*2; }
+  const K=2000, means=[];
+  for(let i=0;i<K;i++){ let s=0; for(let j=0;j<n;j++)s+=draw(); means.push(s/n); }
+  const [canvas,ctx]=getCanvas('clt-canvas');
+  const W=canvas.width, H=canvas.height;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
+  const bins=30, lo=Math.min(...means), hi=Math.max(...means);
+  const bw=(hi-lo)/bins||0.001;
+  const counts=new Array(bins).fill(0);
+  means.forEach(v=>counts[Math.min(Math.floor((v-lo)/bw),bins-1)]++);
+  const maxC=Math.max(...counts);
+  const pad={l:20,r:10,t:8,b:22};
+  const xs=v=>pad.l+((v-lo)/(hi-lo))*(W-pad.l-pad.r);
+  const ys=v=>H-pad.b-(v/maxC)*(H-pad.t-pad.b);
+  const mu=mean(means), sd=stddev(means);
+  counts.forEach((c,i)=>{
+    const x=xs(lo+i*bw), x2=xs(lo+(i+1)*bw);
+    ctx.fillStyle=C.accent4+'44'; ctx.fillRect(x,ys(c),x2-x-1,H-pad.b-ys(c));
+    ctx.strokeStyle=C.accent4+'88'; ctx.lineWidth=1; ctx.strokeRect(x,ys(c),x2-x-1,H-pad.b-ys(c));
+  });
+  ctx.strokeStyle=C.accent; ctx.lineWidth=2.5; ctx.setLineDash([]);
+  ctx.beginPath();
+  for(let px=0;px<=W-pad.l-pad.r;px++){
+    const xv=lo+(px/(W-pad.l-pad.r))*(hi-lo);
+    const cy=ys(normalPDF(xv,mu,sd)/normalPDF(mu,mu,sd)*maxC);
+    px===0?ctx.moveTo(pad.l+px,cy):ctx.lineTo(pad.l+px,cy);
+  }
+  ctx.stroke();
+  ctx.fillStyle=C.muted; ctx.font='9px JetBrains Mono';
+  ctx.fillText(`n=${n}  mean=${mu.toFixed(2)}  SE=${sd.toFixed(3)}`,18,H-5);
+}
+document.getElementById('clt-n').oninput=cltUpdate;
+cltUpdate();
+
+
+// ════════════════════════════════════
+//  4. HYPOTHESIS TESTING
+// ════════════════════════════════════
+function htDraw(){
+  const mu0=+document.getElementById('ht-mu0').value;
+  const xbar=+document.getElementById('ht-xbar').value;
+  const sigma=+document.getElementById('ht-sigma').value;
+  const n=+document.getElementById('ht-n').value;
+  const se=sigma/Math.sqrt(n);
+  const z=(xbar-mu0)/se;
+  const p=2*(1-normCDF(Math.abs(z)));
+  const reject=Math.abs(z)>1.96;
+  const [canvas,ctx]=getCanvas('ht-canvas');
+  const W=canvas.width, H=canvas.height;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
+  const pad={l:20,r:20,t:18,b:30};
+  const muRange=4;
+  const xs=v=>pad.l+((v-(mu0-muRange*se))/(2*muRange*se))*(W-pad.l-pad.r);
+  const pdfNorm=normalPDF(mu0,mu0,se);
+  const ys=v=>H-pad.b-(v/pdfNorm)*0.85*(H-pad.t-pad.b);
+  const critL=mu0-1.96*se, critR=mu0+1.96*se;
+  ['left','right'].forEach(side=>{
+    ctx.fillStyle=C.accent2+'28'; ctx.beginPath();
+    const start=side==='left'?mu0-muRange*se:critR;
+    const end=side==='left'?critL:mu0+muRange*se;
+    ctx.moveTo(xs(start),H-pad.b);
+    for(let i=0;i<=80;i++){ const xv=start+(i/80)*(end-start); ctx.lineTo(xs(xv),ys(normalPDF(xv,mu0,se))); }
+    ctx.lineTo(xs(end),H-pad.b); ctx.closePath(); ctx.fill();
+  });
+  ctx.strokeStyle=C.accent4; ctx.lineWidth=2.5;
+  ctx.beginPath();
+  for(let i=0;i<=200;i++){ const xv=mu0-muRange*se+(i/200)*(2*muRange*se); i===0?ctx.moveTo(xs(xv),ys(normalPDF(xv,mu0,se))):ctx.lineTo(xs(xv),ys(normalPDF(xv,mu0,se))); }
+  ctx.stroke();
+  [critL,critR].forEach(cv=>{
+    ctx.strokeStyle=C.accent2; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(xs(cv),pad.t); ctx.lineTo(xs(cv),H-pad.b); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=C.accent2; ctx.font='600 9px JetBrains Mono'; ctx.fillText(cv.toFixed(1),xs(cv)+2,pad.t+10);
+  });
+  const xbarX=xs(xbar);
+  if(xbarX>=pad.l&&xbarX<=W-pad.r){
+    ctx.strokeStyle=reject?C.accent2:C.accent; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(xbarX,pad.t); ctx.lineTo(xbarX,H-pad.b); ctx.stroke();
+    ctx.fillStyle=reject?C.accent2:C.accent; ctx.font='600 13px JetBrains Mono';
+    const lx=xbarX+4, ly=pad.t+16;
+    ctx.fillText('x',lx,ly);
+    const xw=ctx.measureText('x').width;
+    ctx.strokeStyle=reject?C.accent2:C.accent; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.moveTo(lx-1,ly-13); ctx.lineTo(lx+xw+1,ly-13); ctx.stroke();
+  }
+  ctx.fillStyle=C.muted; ctx.font='9px JetBrains Mono'; ctx.textAlign='center';
+  ctx.fillText(mu0.toFixed(0),xs(mu0),H-8);
+  if(xbarX>=pad.l&&xbarX<=W-pad.r) ctx.fillText(xbar.toFixed(1),xbarX,H-8);
+  ctx.textAlign='left';
+  document.getElementById('ht-stats').innerHTML=
+    pill('z',z.toFixed(3),reject?C.accent2:C.accent)+
+    pill('p-value',p.toFixed(4),reject?C.accent2:C.accent)+
+    pill('SE',se.toFixed(3),C.dim)+
+    `<div class="stat-pill" style="flex-basis:100%;margin-top:4px">
+       H₀: μ = ${mu0} &nbsp;|&nbsp;
+       <span style="color:${reject?C.accent2:C.accent};font-weight:600">
+         ${reject?'REJECT H₀':'FAIL TO REJECT H₀'}
+       </span>
+       — ${reject?'sufficient':'insufficient'} evidence that μ ≠ ${mu0}
+     </div>`;
+}
+['ht-mu0','ht-xbar','ht-sigma','ht-n'].forEach(id=>document.getElementById(id).addEventListener('input',htDraw));
+htDraw();
+
+
+// ════════════════════════════════════
+//  5. LINEAR REGRESSION
+// ════════════════════════════════════
+let regPoints=[];
+function regLinReg(){
+  if(regPoints.length<2)return null;
+  const mx=mean(regPoints.map(p=>p.x)), my=mean(regPoints.map(p=>p.y));
+  const num=regPoints.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0);
+  const den=regPoints.reduce((s,p)=>s+(p.x-mx)**2,0);
+  if(!den)return null;
+  const b=num/den, a=my-b*mx;
+  const yHat=regPoints.map(p=>a+b*p.x);
+  const ssTot=regPoints.reduce((s,p)=>s+(p.y-my)**2,0);
+  const ssRes=regPoints.reduce((s,p,i)=>s+(p.y-yHat[i])**2,0);
+  return {a,b,r2:1-ssRes/ssTot};
+}
+function regDraw(){
+  const [canvas,ctx]=getCanvas('reg-canvas');
+  const W=canvas.width, H=canvas.height;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
+  const pad=32;
+  ctx.strokeStyle=C.border; ctx.lineWidth=0.5;
+  [0.25,0.5,0.75,1].forEach(t=>{
+    ctx.beginPath(); ctx.moveTo(pad+t*(W-2*pad),pad); ctx.lineTo(pad+t*(W-2*pad),H-pad); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad,pad+t*(H-2*pad)); ctx.lineTo(W-pad,pad+t*(H-2*pad)); ctx.stroke();
+  });
+  ctx.strokeStyle=C.muted; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad,H-pad); ctx.lineTo(W-pad,H-pad); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pad,pad); ctx.lineTo(pad,H-pad); ctx.stroke();
+  if(!regPoints.length){
+    ctx.fillStyle=C.muted; ctx.font='12px DM Sans'; ctx.textAlign='center';
+    ctx.fillText('Click to add data points',W/2,H/2); ctx.textAlign='left'; return;
+  }
+  const xs=x=>pad+x*(W-2*pad), ys=y=>H-pad-y*(H-2*pad);
+  const fit=regLinReg();
+  if(fit){
+    ctx.strokeStyle=C.accent2; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(xs(0),ys(fit.a)); ctx.lineTo(xs(1),ys(fit.a+fit.b)); ctx.stroke();
+    document.getElementById('reg-eqn').textContent=`y\u0302 = ${fit.a.toFixed(2)} + ${fit.b.toFixed(2)}x`;
+    document.getElementById('reg-stats').innerHTML=
+      pill('R\u00b2',fit.r2.toFixed(4),C.accent2)+pill('slope',fit.b.toFixed(3),C.accent3)+pill('intercept',fit.a.toFixed(3));
+  }
+  regPoints.forEach(p=>{
+    ctx.beginPath(); ctx.arc(xs(p.x),ys(p.y),5,0,Math.PI*2);
+    ctx.fillStyle=C.accent4; ctx.fill();
+    ctx.strokeStyle=C.surface; ctx.lineWidth=1.5; ctx.stroke();
+  });
+}
+document.getElementById('reg-canvas').addEventListener('click',e=>{
+  const c=e.currentTarget, rect=c.getBoundingClientRect(), pad=32;
+  const W=c.width, H=c.height;
+  const x=(e.clientX-rect.left)*(W/rect.width);
+  const y=(e.clientY-rect.top)*(H/rect.height);
+  const nx=(x-pad)/(W-2*pad), ny=1-(y-pad)/(H-2*pad);
+  if(nx>=0&&nx<=1&&ny>=0&&ny<=1) regPoints.push({x:nx,y:ny});
+  regDraw();
+});
+function regClear(){ regPoints=[]; document.getElementById('reg-eqn').textContent=''; document.getElementById('reg-stats').innerHTML=''; regDraw(); }
+function regAddNoise(){
+  const slope=0.5+rng()*0.5;
+  for(let i=0;i<20;i++){ const x=rng(); regPoints.push({x,y:Math.max(0,Math.min(1,slope*x+0.1+randn()*0.12))}); }
+  regDraw();
+}
+regDraw();
+
+
+// ════════════════════════════════════
+//  6. X-BAR & R CHART
+// ════════════════════════════════════
+function xbarUpdate(){
+  const n=Math.min(10,Math.max(2,+document.getElementById('xbar-n').value));
+  const k=Math.min(30,Math.max(10,+document.getElementById('xbar-k').value));
+  const shiftAt=+document.getElementById('xbar-shift').value||0;
+  document.getElementById('xbar-n-val').value=n;
+  document.getElementById('xbar-k-val').value=k;
+
+  const mu=50, sigma=5;
+  const subgroups=Array.from({length:k},(_,i)=>{
+    const sh=(shiftAt>0&&i>=shiftAt-1)?2*sigma:0;
+    return Array.from({length:n},()=>randn()*sigma+mu+sh);
+  });
+  const xbars=subgroups.map(g=>mean(g));
+  const ranges=subgroups.map(g=>Math.max(...g)-Math.min(...g));
+  const xbarbar=mean(xbars), Rbar=mean(ranges);
+  const A2=SPC_A2[n]??0.577, D3=SPC_D3[n]??0, D4=SPC_D4[n]??2.115;
+  const UCL_x=xbarbar+A2*Rbar, LCL_x=xbarbar-A2*Rbar;
+  const UCL_r=D4*Rbar, LCL_r=D3*Rbar;
+
+  const xbarPts=xbars.map(v=>({v,ooc:v>UCL_x||v<LCL_x}));
+  const rPts=ranges.map(v=>({v,ooc:v>UCL_r||v<LCL_r}));
+
+  const [cx,ctxx]=getCanvas('xbar-canvas');
+  drawControlChart(ctxx,cx.width,cx.height,xbarPts,[
+    {y:UCL_x,col:C.accent2,dash:[4,3],label:'UCL'},
+    {y:xbarbar,col:C.accent,label:'CL'},
+    {y:LCL_x,col:C.accent2,dash:[4,3],label:'LCL'},
+  ]);
+  const [cr,ctxr]=getCanvas('r-canvas');
+  drawControlChart(ctxr,cr.width,cr.height,rPts,[
+    {y:UCL_r,col:C.accent2,dash:[4,3],label:'UCL'},
+    {y:Rbar,col:C.accent,label:'R\u0305'},
+    ...(LCL_r>0?[{y:LCL_r,col:C.accent2,dash:[4,3],label:'LCL'}]:[]),
+  ]);
+  const oocX=xbarPts.filter(p=>p.ooc).length, oocR=rPts.filter(p=>p.ooc).length;
+  document.getElementById('xbar-stats').innerHTML=
+    pill('x\u0305\u0305',xbarbar.toFixed(3))+pill('R\u0305',Rbar.toFixed(3))+
+    pill('UCL\u2093',UCL_x.toFixed(3),C.accent2)+pill('LCL\u2093',LCL_x.toFixed(3),C.accent2)+
+    pill('OOC (x\u0305)',oocX,oocX?C.accent2:C.accent)+pill('OOC (R)',oocR,oocR?C.accent2:C.accent);
+}
+document.getElementById('xbar-n').oninput=function(){ document.getElementById('xbar-n-val').value=this.value; xbarUpdate(); };
+document.getElementById('xbar-n-val').oninput=function(){ document.getElementById('xbar-n').value=this.value; xbarUpdate(); };
+document.getElementById('xbar-k').oninput=function(){ document.getElementById('xbar-k-val').value=this.value; xbarUpdate(); };
+document.getElementById('xbar-k-val').oninput=function(){ document.getElementById('xbar-k').value=this.value; xbarUpdate(); };
+xbarUpdate();
+
+
+// ════════════════════════════════════
+//  7. S CHART
+// ════════════════════════════════════
+function sChartUpdate(){
+  const n=Math.min(20,Math.max(5,+document.getElementById('schart-n').value));
+  const k=Math.min(30,Math.max(10,+document.getElementById('schart-k').value));
+  document.getElementById('schart-n-val').value=n;
+  document.getElementById('schart-k-val').value=k;
+  const mu=50, sigma=5;
+  const subgroups=Array.from({length:k},()=>Array.from({length:n},()=>randn()*sigma+mu));
+  const svals=subgroups.map(g=>stddev(g));
+  const sbar=mean(svals);
+  const B3=SPC_B3[n]??0, B4=SPC_B4[n]??2.089;
+  const c4=SPC_c4[n]??0.9400;
+  const UCL_s=B4*sbar, LCL_s=B3*sbar;
+  const sPts=svals.map(v=>({v,ooc:v>UCL_s||v<LCL_s}));
+  const [cs,ctxs]=getCanvas('schart-canvas');
+  drawControlChart(ctxs,cs.width,cs.height,sPts,[
+    {y:UCL_s,col:C.accent2,dash:[4,3],label:'UCL'},
+    {y:sbar,col:C.accent,label:'s\u0305'},
+    ...(LCL_s>0?[{y:LCL_s,col:C.accent2,dash:[4,3],label:'LCL'}]:[]),
+  ]);
+  const sigmaEst=sbar/c4;
+  const ooc=sPts.filter(p=>p.ooc).length;
+  document.getElementById('schart-stats').innerHTML=
+    pill('s\u0305',sbar.toFixed(3))+pill('\u03c3\u0302 (est)',sigmaEst.toFixed(3))+
+    pill('UCL',UCL_s.toFixed(3),C.accent2)+pill('LCL',LCL_s.toFixed(3),C.accent2)+
+    pill('OOC',ooc,ooc?C.accent2:C.accent);
+}
+document.getElementById('schart-n').oninput=function(){ document.getElementById('schart-n-val').value=this.value; sChartUpdate(); };
+document.getElementById('schart-n-val').oninput=function(){ document.getElementById('schart-n').value=this.value; sChartUpdate(); };
+document.getElementById('schart-k').oninput=function(){ document.getElementById('schart-k-val').value=this.value; sChartUpdate(); };
+document.getElementById('schart-k-val').oninput=function(){ document.getElementById('schart-k').value=this.value; sChartUpdate(); };
+sChartUpdate();
+
+
+// ════════════════════════════════════
+//  8. P-CHART
+// ════════════════════════════════════
+function pChartUpdate(){
+  const p=document.getElementById('pchart-p').value/100;
+  const avgN=+document.getElementById('pchart-n').value;
+  document.getElementById('pchart-p-val').textContent=p.toFixed(2);
+  document.getElementById('pchart-n-val').textContent=avgN;
+  const K=25;
+  const groups=Array.from({length:K},()=>{
+    const ni=Math.max(5,Math.round(avgN+randn()*avgN*0.15));
+    let d=0; for(let j=0;j<ni;j++) if(rng()<p) d++;
+    return {n:ni,phat:d/ni};
+  });
+  const pbar=groups.reduce((s,g)=>s+g.phat*g.n,0)/groups.reduce((s,g)=>s+g.n,0);
+  const pts=groups.map(g=>{
+    const se3=3*Math.sqrt(pbar*(1-pbar)/g.n);
+    return {v:g.phat, ucl:pbar+se3, lcl:Math.max(0,pbar-se3), ooc:g.phat>pbar+se3||g.phat<Math.max(0,pbar-se3)};
+  });
+
+  const [cp,ctxp]=getCanvas('pchart-canvas');
+  const W=cp.width, H=cp.height;
+  const pad={l:44,r:12,t:16,b:26};
+  const allV=pts.map(p=>p.v).concat(pts.map(p=>p.ucl));
+  const lo=0, hi=Math.max(...allV)*1.35;
+  const xs=i=>pad.l+(i/(pts.length-1))*(W-pad.l-pad.r);
+  const ys=v=>pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
+
+  ctxp.fillStyle=C.bg; ctxp.fillRect(0,0,W,H);
+  ctxp.strokeStyle=C.border; ctxp.lineWidth=0.5;
+  [0.25,0.5,0.75,1].forEach(t=>{ ctxp.beginPath(); ctxp.moveTo(pad.l,pad.t+t*(H-pad.t-pad.b)); ctxp.lineTo(W-pad.r,pad.t+t*(H-pad.t-pad.b)); ctxp.stroke(); });
+
+  // variable UCL/LCL
+  ctxp.strokeStyle=C.accent2+'88'; ctxp.lineWidth=1.2; ctxp.setLineDash([3,3]);
+  ctxp.beginPath(); pts.forEach((p,i)=>i===0?ctxp.moveTo(xs(i),ys(p.ucl)):ctxp.lineTo(xs(i),ys(p.ucl))); ctxp.stroke();
+  ctxp.beginPath(); pts.forEach((p,i)=>i===0?ctxp.moveTo(xs(i),ys(p.lcl)):ctxp.lineTo(xs(i),ys(p.lcl))); ctxp.stroke();
+  ctxp.setLineDash([]);
+  // CL
+  ctxp.strokeStyle=C.accent; ctxp.lineWidth=1.5;
+  ctxp.beginPath(); ctxp.moveTo(pad.l,ys(pbar)); ctxp.lineTo(W-pad.r,ys(pbar)); ctxp.stroke();
+  ctxp.fillStyle=C.accent; ctxp.font='600 9px JetBrains Mono';
+  ctxp.fillText('p\u0305',pad.l+3,ys(pbar)-3);
+  ctxp.fillStyle=C.accent2; ctxp.fillText('UCL',W-pad.r-28,ys(pts[0].ucl)-3);
+
+  // line
+  ctxp.strokeStyle=C.accent4+'99'; ctxp.lineWidth=1.5;
+  ctxp.beginPath(); pts.forEach((p,i)=>i===0?ctxp.moveTo(xs(i),ys(p.v)):ctxp.lineTo(xs(i),ys(p.v))); ctxp.stroke();
+  // dots
+  pts.forEach((p,i)=>{
+    ctxp.beginPath(); ctxp.arc(xs(i),ys(p.v),4,0,Math.PI*2);
+    ctxp.fillStyle=p.ooc?C.accent2:C.accent4; ctxp.fill();
+    if(p.ooc){ ctxp.strokeStyle=C.accent2; ctxp.lineWidth=1.5; ctxp.beginPath(); ctxp.arc(xs(i),ys(p.v),6.5,0,Math.PI*2); ctxp.stroke(); }
+  });
+  // y-axis
+  ctxp.fillStyle=C.muted; ctxp.font='9px JetBrains Mono'; ctxp.textAlign='right';
+  [0,0.5,1].forEach(t=>ctxp.fillText((t*(hi-lo)).toFixed(3),pad.l-3,ys(t*(hi-lo))+3));
+  ctxp.textAlign='left';
+  // x ticks
+  [0,6,12,18,24].forEach(i=>{ ctxp.fillStyle=C.muted; ctxp.font='9px JetBrains Mono'; ctxp.fillText(i+1,xs(i)-4,H-7); });
+
+  const ooc=pts.filter(p=>p.ooc).length;
+  document.getElementById('pchart-stats').innerHTML=
+    pill('p\u0305',pbar.toFixed(4))+pill('true p',p.toFixed(2))+
+    pill('groups',K)+pill('OOC',ooc,ooc?C.accent2:C.accent);
+}
+document.getElementById('pchart-p').oninput=pChartUpdate;
+document.getElementById('pchart-n').oninput=pChartUpdate;
+pChartUpdate();
+
+
+// ════════════════════════════════════
+//  9. U-CHART
+// ════════════════════════════════════
+function uChartUpdate(){
+  const uTrue=+document.getElementById('uchart-u').value;
+  const avgN=+document.getElementById('uchart-n').value;
+  document.getElementById('uchart-u-val').textContent=uTrue.toFixed(1);
+  document.getElementById('uchart-n-val').textContent=avgN;
+
+  const K=25;
+  // Each subgroup has a slightly varying size (±15%) to show variable limits
+  const groups=Array.from({length:K},()=>{
+    const ni=Math.max(2,Math.round(avgN+randn()*avgN*0.15));
+    // Defect count is Poisson(u * ni) — approximated via sum of Poisson(1)
+    const totalDefects=Math.round(uTrue*ni + randn()*Math.sqrt(uTrue*ni));
+    const ui=Math.max(0,totalDefects)/ni;
+    return {n:ni, u:ui};
+  });
+
+  const ubar=groups.reduce((s,g)=>s+g.u*g.n,0)/groups.reduce((s,g)=>s+g.n,0);
+
+  // Variable control limits per group
+  const pts=groups.map(g=>{
+    const se3=3*Math.sqrt(ubar/g.n);
+    return {v:g.u, ucl:ubar+se3, lcl:Math.max(0,ubar-se3), ooc:g.u>ubar+se3||g.u<Math.max(0,ubar-se3)};
+  });
+
+  // Draw manually (variable limits, same pattern as p-chart)
+  const [cu,ctxu]=getCanvas('uchart-canvas');
+  const W=cu.width, H=cu.height;
+  const pad={l:44,r:12,t:16,b:26};
+  const allV=pts.map(p=>p.v).concat(pts.map(p=>p.ucl));
+  const lo=0, hi=Math.max(...allV)*1.35;
+  const xs=i=>pad.l+(i/(pts.length-1))*(W-pad.l-pad.r);
+  const ys=v=>pad.t+(1-(v-lo)/(hi-lo))*(H-pad.t-pad.b);
+
+  ctxu.fillStyle=C.bg; ctxu.fillRect(0,0,W,H);
+  ctxu.strokeStyle=C.border; ctxu.lineWidth=0.5;
+  [0.25,0.5,0.75,1].forEach(t=>{ ctxu.beginPath(); ctxu.moveTo(pad.l,pad.t+t*(H-pad.t-pad.b)); ctxu.lineTo(W-pad.r,pad.t+t*(H-pad.t-pad.b)); ctxu.stroke(); });
+
+  // Variable UCL/LCL bands
+  ctxu.strokeStyle=C.accent2+'88'; ctxu.lineWidth=1.2; ctxu.setLineDash([3,3]);
+  ctxu.beginPath(); pts.forEach((p,i)=>i===0?ctxu.moveTo(xs(i),ys(p.ucl)):ctxu.lineTo(xs(i),ys(p.ucl))); ctxu.stroke();
+  ctxu.beginPath(); pts.forEach((p,i)=>i===0?ctxu.moveTo(xs(i),ys(p.lcl)):ctxu.lineTo(xs(i),ys(p.lcl))); ctxu.stroke();
+  ctxu.setLineDash([]);
+
+  // Centre line ū
+  ctxu.strokeStyle=C.accent; ctxu.lineWidth=1.5;
+  ctxu.beginPath(); ctxu.moveTo(pad.l,ys(ubar)); ctxu.lineTo(W-pad.r,ys(ubar)); ctxu.stroke();
+  ctxu.fillStyle=C.accent; ctxu.font='600 9px JetBrains Mono';
+  ctxu.fillText('\u016b',pad.l+3,ys(ubar)-3);
+  ctxu.fillStyle=C.accent2; ctxu.fillText('UCL',W-pad.r-28,ys(pts[0].ucl)-3);
+
+  // Connecting line
+  ctxu.strokeStyle=C.accent4+'99'; ctxu.lineWidth=1.5;
+  ctxu.beginPath(); pts.forEach((p,i)=>i===0?ctxu.moveTo(xs(i),ys(p.v)):ctxu.lineTo(xs(i),ys(p.v))); ctxu.stroke();
+
+  // Dots
+  pts.forEach((p,i)=>{
+    ctxu.beginPath(); ctxu.arc(xs(i),ys(p.v),4,0,Math.PI*2);
+    ctxu.fillStyle=p.ooc?C.accent2:C.accent4; ctxu.fill();
+    if(p.ooc){ ctxu.strokeStyle=C.accent2; ctxu.lineWidth=1.5; ctxu.beginPath(); ctxu.arc(xs(i),ys(p.v),6.5,0,Math.PI*2); ctxu.stroke(); }
+  });
+
+  // Y-axis labels
+  ctxu.fillStyle=C.muted; ctxu.font='9px JetBrains Mono'; ctxu.textAlign='right';
+  [0,0.5,1].forEach(t=>ctxu.fillText((t*(hi-lo)).toFixed(2),pad.l-3,ys(t*(hi-lo))+3));
+  ctxu.textAlign='left';
+  // X ticks
+  [0,6,12,18,24].forEach(i=>{ ctxu.fillStyle=C.muted; ctxu.font='9px JetBrains Mono'; ctxu.fillText(i+1,xs(i)-4,H-7); });
+
+  const ooc=pts.filter(p=>p.ooc).length;
+  document.getElementById('uchart-stats').innerHTML=
+    pill('\u016b (est)',ubar.toFixed(3))+pill('true u',uTrue.toFixed(1))+
+    pill('avg n',avgN)+pill('groups',K)+
+    pill('OOC',ooc,ooc?C.accent2:C.accent);
+}
+document.getElementById('uchart-u').oninput=uChartUpdate;
+document.getElementById('uchart-n').oninput=uChartUpdate;
+uChartUpdate();
+
+
+// ════════════════════════════════════
+//  10. NP-CHART
+// ════════════════════════════════════
+function npChartUpdate(){
+  const p=document.getElementById('npchart-p').value/100;
+  const n=+document.getElementById('npchart-n').value;
+  document.getElementById('npchart-p-val').textContent=p.toFixed(2);
+  document.getElementById('npchart-n-val').textContent=n;
+  const K=25;
+  // Binomial(n, p) counts — each group has exactly n units
+  const counts=Array.from({length:K},()=>{
+    let d=0; for(let j=0;j<n;j++) if(rng()<p) d++;
+    return d;
+  });
+  const npbar=mean(counts);
+  const se3=3*Math.sqrt(npbar*(1-p));
+  const UCL=npbar+se3, LCL=Math.max(0,npbar-se3);
+  const pts=counts.map(v=>({v,ooc:v>UCL||v<LCL}));
+  const [cn,ctxn]=getCanvas('npchart-canvas');
+  drawControlChart(ctxn,cn.width,cn.height,pts,[
+    {y:UCL,col:C.accent2,dash:[4,3],label:'UCL'},
+    {y:npbar,col:C.accent,label:'np\u0305'},
+    ...(LCL>0?[{y:LCL,col:C.accent2,dash:[4,3],label:'LCL'}]:[]),
+  ]);
+  const ooc=pts.filter(p=>p.ooc).length;
+  document.getElementById('npchart-stats').innerHTML=
+    pill('np\u0305',npbar.toFixed(2))+pill('true np',(n*p).toFixed(2))+
+    pill('UCL',UCL.toFixed(2),C.accent2)+pill('LCL',LCL.toFixed(2),C.accent2)+
+    pill('n (const)',n)+pill('OOC',ooc,ooc?C.accent2:C.accent);
+}
+document.getElementById('npchart-p').oninput=npChartUpdate;
+document.getElementById('npchart-n').oninput=npChartUpdate;
+npChartUpdate();
+
+
+// ════════════════════════════════════
+//  11. C-CHART
+// ════════════════════════════════════
+function cChartUpdate(){
+  const cTrue=+document.getElementById('cchart-c').value;
+  const K=+document.getElementById('cchart-k').value;
+  document.getElementById('cchart-c-val').textContent=cTrue.toFixed(1);
+  document.getElementById('cchart-k-val').textContent=K;
+  // Poisson(cTrue) approximated via normal with mean=cTrue, sd=sqrt(cTrue)
+  const counts=Array.from({length:K},()=>Math.max(0,Math.round(cTrue+randn()*Math.sqrt(cTrue))));
+  const cbar=mean(counts);
+  const se3=3*Math.sqrt(cbar);
+  const UCL=cbar+se3, LCL=Math.max(0,cbar-se3);
+  const pts=counts.map(v=>({v,ooc:v>UCL||v<LCL}));
+  const [cc,ctxc]=getCanvas('cchart-canvas');
+  drawControlChart(ctxc,cc.width,cc.height,pts,[
+    {y:UCL,col:C.accent2,dash:[4,3],label:'UCL'},
+    {y:cbar,col:C.accent,label:'c\u0305'},
+    ...(LCL>0?[{y:LCL,col:C.accent2,dash:[4,3],label:'LCL'}]:[]),
+  ]);
+  const ooc=pts.filter(p=>p.ooc).length;
+  document.getElementById('cchart-stats').innerHTML=
+    pill('c\u0305',cbar.toFixed(2))+pill('true c',cTrue.toFixed(1))+
+    pill('UCL',UCL.toFixed(2),C.accent2)+pill('LCL',LCL.toFixed(2),C.accent2)+
+    pill('items k',K)+pill('OOC',ooc,ooc?C.accent2:C.accent);
+}
+document.getElementById('cchart-c').oninput=cChartUpdate;
+document.getElementById('cchart-k').oninput=cChartUpdate;
+cChartUpdate();
+
+
+// ════════════════════════════════════
+//  INFERENCE UTILITIES
+// ════════════════════════════════════
+
+// t-distribution CDF via regularized incomplete beta (Abramowitz & Stegun approximation)
+function tCDF(t, df) {
+  // two-tailed p via normal approximation for large df, else via incomplete beta
+  const x = df / (df + t * t);
+  const ib = incompleteBeta(df/2, 0.5, x);
+  return t >= 0 ? 1 - ib/2 : ib/2;
+}
+
+function incompleteBeta(a, b, x) {
+  // Continued fraction via Lentz (accurate for x < (a+1)/(a+b+2))
+  if (x < 0 || x > 1) return NaN;
+  if (x === 0) return 0; if (x === 1) return 1;
+  const lbeta = lgamma(a+b) - lgamma(a) - lgamma(b);
+  const front = Math.exp(Math.log(x)*a + Math.log(1-x)*b - lbeta) / a;
+  return front * betaCF(a, b, x);
+}
+
+function betaCF(a, b, x) {
+  const MAXIT=200, EPS=3e-7, FPMIN=1e-30;
+  const qab=a+b, qap=a+1, qam=a-1;
+  let c=1, d=1-qab*x/qap; if(Math.abs(d)<FPMIN)d=FPMIN; d=1/d;
+  let h=d;
+  for(let m=1;m<=MAXIT;m++){
+    const m2=2*m;
+    let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d; if(Math.abs(d)<FPMIN)d=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN;
+    d=1/d; h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d; if(Math.abs(d)<FPMIN)d=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN;
+    d=1/d; const del=d*c; h*=del;
+    if(Math.abs(del-1)<EPS)break;
+  }
+  return h;
+}
+
+function lgamma(x) {
+  const c=[76.18009172947146,-86.50532032941677,24.01409824083091,
+           -1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  let y=x, tmp=x+5.5; tmp-=(x+0.5)*Math.log(tmp);
+  let ser=1.000000000190015;
+  for(let j=0;j<6;j++) ser+=c[j]/++y;
+  return -tmp+Math.log(2.5066282746310005*ser/x);
+}
+
+// tCDF(t, df) → P(T ≤ t)
+// p-value helpers
+function pVal(stat, df, tail) {
+  const cdf = df ? tCDF(Math.abs(stat), df) : normCDF(Math.abs(stat));
+  if (tail==='two') return 2*(1-cdf);
+  if (tail==='right') return df ? 1-tCDF(stat,df) : 1-normCDF(stat);
+  return df ? tCDF(stat,df) : normCDF(stat);
+}
+
+// t/z critical value
+function critVal(alpha, df, tail) {
+  // Use normal quantile approximation via Beasley-Springer-Moro
+  const a = tail==='two' ? alpha/2 : alpha;
+  const zc = normQuantile(1-a);
+  if (!df) return zc;
+  // Cornish-Fisher t approximation
+  const g1=1/(4*df), g2=5/(96*df*df);
+  return zc + g1*(zc**3+zc) + g2*(5*zc**5+16*zc**3+3*zc);
+}
+
+function normQuantile(p) {
+  // Rational approximation (Abramowitz & Stegun 26.2.23)
+  if(p<=0||p>=1) return NaN;
+  const q=p<0.5?p:1-p;
+  const t=Math.sqrt(-2*Math.log(q));
+  const c=[2.515517,0.802853,0.010328];
+  const d=[1.432788,0.189269,0.001308];
+  const x=t-(c[0]+c[1]*t+c[2]*t*t)/(1+d[0]*t+d[1]*t*t+d[2]*t*t*t);
+  return p<0.5?-x:x;
+}
+
+// chi-square CDF via regularized incomplete gamma
+function chi2CDF(x, k) {
+  if(x<=0) return 0;
+  return lowerGammaReg(k/2, x/2);
+}
+function lowerGammaReg(a, x) {
+  // Series expansion
+  if(x<0) return 0;
+  let sum=1/a, term=1/a;
+  for(let n=1;n<200;n++){
+    term*=x/(a+n); sum+=term;
+    if(Math.abs(term)<1e-10*Math.abs(sum)) break;
+  }
+  return sum*Math.exp(-x+a*Math.log(x)-lgamma(a));
+}
+
+// F-distribution CDF via incomplete beta
+function fCDF(f, d1, d2) {
+  const x = d2/(d2+d1*f);
+  return incompleteBeta(d2/2, d1/2, x);
+}
+
+function infRow(label, val) {
+  return `<div class="inf-row"><span class="inf-label">${label}</span><span class="inf-val">${val}</span></div>`;
+}
+function verdict(p, alpha, h0='') {
+  const rej = p < alpha;
+  const h0line = h0 ? `<div style="margin-bottom:5px;font-size:0.68rem;color:var(--text-muted)">H₀: ${h0}</div>` : '';
+  const msg = rej
+    ? `<strong>REJECT H₀</strong> — sufficient evidence against H₀`
+    : `<strong>FAIL TO REJECT H₀</strong> — insufficient evidence against H₀`;
+  return `<div class="inf-verdict ${rej?'reject':'fail'}">${h0line}${msg}<br><span style="font-weight:400;font-size:0.68rem">p = ${p.toFixed(6)} ${rej?'<':'≥'} α = ${alpha}</span></div>`;
+}
+function ciLine(lo, hi, level, unit='') {
+  return `<div class="inf-ci">${(level*100).toFixed(0)}% CI: (${lo.toFixed(4)}${unit}, ${hi.toFixed(4)}${unit})</div>`;
+}
+
+// Auto-run inference demos on any input change
+function autoRun(ids, fn) {
+  ids.forEach(id => { const el=document.getElementById(id); if(el) el.addEventListener('input', fn); });
+}
+
+
+// ════════════════════════════════════
+//  ONE-SAMPLE T
+// ════════════════════════════════════
+function t1Run() {
+  const xbar=+document.getElementById('t1-xbar').value;
+  const s=+document.getElementById('t1-s').value;
+  const n=+document.getElementById('t1-n').value;
+  const mu0=+document.getElementById('t1-mu0').value;
+  const alpha=+document.getElementById('t1-alpha').value;
+  const tail=document.getElementById('t1-tail').value;
+  if(!s||!n||n<2) { document.getElementById('t1-result').innerHTML='<span style="color:var(--text-muted)">Enter valid values (n ≥ 2, s > 0)</span>'; return; }
+  const se=s/Math.sqrt(n);
+  const df=n-1;
+  const t=(xbar-mu0)/se;
+  const p=pVal(t,df,tail);
+  const tc=critVal(alpha,df,'two'); // for CI always two-sided
+  const ciLo=xbar-tc*se, ciHi=xbar+tc*se;
+  document.getElementById('t1-result').innerHTML=
+    infRow('t statistic', t.toFixed(4)) +
+    infRow('df', df) +
+    infRow('SE', se.toFixed(4)) +
+    infRow('p-value', p.toFixed(6)) +
+    verdict(p, alpha, `μ = ${mu0}`) +
+    ciLine(ciLo, ciHi, 1-alpha);
+}
+autoRun(['t1-xbar','t1-s','t1-n','t1-mu0','t1-alpha','t1-tail'], t1Run);
+t1Run();
+
+
+// ════════════════════════════════════
+//  TWO-SAMPLE T (Welch)
+// ════════════════════════════════════
+function t2Run() {
+  const xbar1=+document.getElementById('t2-xbar1').value, s1=+document.getElementById('t2-s1').value, n1=+document.getElementById('t2-n1').value;
+  const xbar2=+document.getElementById('t2-xbar2').value, s2=+document.getElementById('t2-s2').value, n2=+document.getElementById('t2-n2').value;
+  const alpha=+document.getElementById('t2-alpha').value;
+  const tail=document.getElementById('t2-tail').value;
+  if(!s1||!s2||n1<2||n2<2) { document.getElementById('t2-result').innerHTML='<span style="color:var(--text-muted)">Enter valid values (n ≥ 2, s > 0)</span>'; return; }
+  const se1=s1*s1/n1, se2=s2*s2/n2;
+  const se=Math.sqrt(se1+se2);
+  const t=(xbar1-xbar2)/se;
+  // Welch-Satterthwaite df
+  const df=Math.floor((se1+se2)**2/(se1**2/(n1-1)+se2**2/(n2-1)));
+  const p=pVal(t,df,tail);
+  const tc=critVal(alpha,df,'two');
+  const diff=xbar1-xbar2;
+  document.getElementById('t2-result').innerHTML=
+    infRow('x̄₁ − x̄₂', diff.toFixed(4)) +
+    infRow('t statistic', t.toFixed(4)) +
+    infRow('df (Welch)', df) +
+    infRow('SE', se.toFixed(4)) +
+    infRow('p-value', p.toFixed(6)) +
+    verdict(p, alpha, 'μ₁ = μ₂  (no difference between group means)') +
+    ciLine(diff-tc*se, diff+tc*se, 1-alpha);
+}
+autoRun(['t2-xbar1','t2-s1','t2-n1','t2-xbar2','t2-s2','t2-n2','t2-alpha','t2-tail'], t2Run);
+t2Run();
+
+
+// ════════════════════════════════════
+//  ONE-SAMPLE Z PROPORTION
+// ════════════════════════════════════
+function z1pRun() {
+  const x=+document.getElementById('z1p-x').value;
+  const n=+document.getElementById('z1p-n').value;
+  const p0=+document.getElementById('z1p-p0').value;
+  const alpha=+document.getElementById('z1p-alpha').value;
+  const tail=document.getElementById('z1p-tail').value;
+  if(!n||n<1||x<0||x>n||p0<=0||p0>=1) { document.getElementById('z1p-result').innerHTML='<span style="color:var(--text-muted)">Enter valid values (0 ≤ x ≤ n, 0 < p₀ < 1)</span>'; return; }
+  const phat=x/n;
+  const se0=Math.sqrt(p0*(1-p0)/n); // under H₀
+  const seci=Math.sqrt(phat*(1-phat)/n); // for CI
+  const z=(phat-p0)/se0;
+  const p=pVal(z,0,tail);
+  const zc=critVal(alpha,0,'two');
+  document.getElementById('z1p-result').innerHTML=
+    infRow('p̂', phat.toFixed(4)) +
+    infRow('z statistic', z.toFixed(4)) +
+    infRow('SE (under H₀)', se0.toFixed(4)) +
+    infRow('p-value', p.toFixed(6)) +
+    verdict(p, alpha, `p = ${p0}`) +
+    ciLine(Math.max(0,phat-zc*seci), Math.min(1,phat+zc*seci), 1-alpha);
+}
+autoRun(['z1p-x','z1p-n','z1p-p0','z1p-alpha','z1p-tail'], z1pRun);
+z1pRun();
+
+
+// ════════════════════════════════════
+//  TWO-SAMPLE Z PROPORTION
+// ════════════════════════════════════
+function z2pRun() {
+  const x1=+document.getElementById('z2p-x1').value, n1=+document.getElementById('z2p-n1').value;
+  const x2=+document.getElementById('z2p-x2').value, n2=+document.getElementById('z2p-n2').value;
+  const alpha=+document.getElementById('z2p-alpha').value;
+  const tail=document.getElementById('z2p-tail').value;
+  if(n1<1||n2<1||x1<0||x2<0||x1>n1||x2>n2) { document.getElementById('z2p-result').innerHTML='<span style="color:var(--text-muted)">Enter valid values</span>'; return; }
+  const ph1=x1/n1, ph2=x2/n2;
+  const ppool=(x1+x2)/(n1+n2);
+  const se0=Math.sqrt(ppool*(1-ppool)*(1/n1+1/n2));
+  const seci=Math.sqrt(ph1*(1-ph1)/n1+ph2*(1-ph2)/n2);
+  const z=(ph1-ph2)/se0;
+  const p=pVal(z,0,tail);
+  const zc=critVal(alpha,0,'two');
+  const diff=ph1-ph2;
+  document.getElementById('z2p-result').innerHTML=
+    infRow('p̂₁', ph1.toFixed(4)) +
+    infRow('p̂₂', ph2.toFixed(4)) +
+    infRow('p̂₁ − p̂₂', diff.toFixed(4)) +
+    infRow('p̂ pooled', ppool.toFixed(4)) +
+    infRow('z statistic', z.toFixed(4)) +
+    infRow('p-value', p.toFixed(6)) +
+    verdict(p, alpha, 'p₁ = p₂  (no difference between proportions)') +
+    ciLine(diff-zc*seci, diff+zc*seci, 1-alpha);
+}
+autoRun(['z2p-x1','z2p-n1','z2p-x2','z2p-n2','z2p-alpha','z2p-tail'], z2pRun);
+z2pRun();
+
+
+// ════════════════════════════════════
+//  CHI-SQUARE GOF
+// ════════════════════════════════════
+function gofRun() {
+  const obsRaw=document.getElementById('gof-obs').value.split(',').map(s=>+s.trim()).filter(v=>!isNaN(v)&&v>=0);
+  const expRaw=document.getElementById('gof-exp').value.trim();
+  const alpha=+document.getElementById('gof-alpha').value;
+  const k=obsRaw.length;
+  if(k<2) { document.getElementById('gof-result').innerHTML='<span style="color:var(--text-muted)">Enter at least 2 observed counts</span>'; return; }
+  const n=obsRaw.reduce((s,v)=>s+v,0);
+  let expP;
+  if(!expRaw) {
+    expP=Array(k).fill(1/k);
+  } else {
+    expP=expRaw.split(',').map(s=>+s.trim());
+    if(expP.length!==k) { document.getElementById('gof-result').innerHTML='<span style="color:var(--text-muted)">Expected proportions count must match observed count</span>'; return; }
+    const sumP=expP.reduce((s,v)=>s+v,0);
+    expP=expP.map(v=>v/sumP); // normalize
+  }
+  const expCounts=expP.map(p=>n*p);
+  const chi2=obsRaw.reduce((s,o,i)=>s+(o-expCounts[i])**2/expCounts[i],0);
+  const df=k-1;
+  const p=1-chi2CDF(chi2,df);
+  // Build table HTML
+  let rows='<tr><th>Category</th><th>Observed</th><th>Expected</th><th>(O−E)²/E</th></tr>';
+  obsRaw.forEach((o,i)=>{
+    const e=expCounts[i], contrib=(o-e)**2/e;
+    rows+=`<tr><td>${i+1}</td><td>${o}</td><td>${e.toFixed(2)}</td><td>${contrib.toFixed(4)}</td></tr>`;
+  });
+  rows+=`<tr class="total"><td>Total</td><td>${n}</td><td>${n.toFixed(2)}</td><td>χ²=${chi2.toFixed(4)}</td></tr>`;
+  document.getElementById('gof-result').innerHTML=
+    `<table class="inf-table">${rows}</table>` +
+    infRow('χ² statistic', chi2.toFixed(4)) +
+    infRow('df', df) +
+    infRow('p-value', p.toFixed(6)) +
+    verdict(p, alpha, 'observed counts follow the specified distribution');
+}
+
+
+// ════════════════════════════════════
+//  CHI-SQUARE INDEPENDENCE
+// ════════════════════════════════════
+function chi2Run() {
+  const raw=document.getElementById('chi2-table').value.trim().split('\n').map(r=>r.split(',').map(v=>+v.trim()));
+  const alpha=+document.getElementById('chi2-alpha').value;
+  const r=raw.length, c=raw[0].length;
+  if(r<2||c<2||raw.some(row=>row.length!==c||row.some(v=>isNaN(v)||v<0))) {
+    document.getElementById('chi2-result').innerHTML='<span style="color:var(--text-muted)">Enter a valid r×c table (≥ 2×2, all non-negative integers)</span>'; return;
+  }
+  const rowSums=raw.map(row=>row.reduce((s,v)=>s+v,0));
+  const colSums=Array.from({length:c},(_,j)=>raw.reduce((s,row)=>s+row[j],0));
+  const N=rowSums.reduce((s,v)=>s+v,0);
+  let chi2=0;
+  const cells=[];
+  for(let i=0;i<r;i++) for(let j=0;j<c;j++){
+    const E=rowSums[i]*colSums[j]/N;
+    const O=raw[i][j];
+    chi2+=(O-E)**2/E;
+    cells.push({O,E});
+  }
+  const df=(r-1)*(c-1);
+  const p=1-chi2CDF(chi2,df);
+  document.getElementById('chi2-result').innerHTML=
+    infRow('Table', `${r} × ${c}`) +
+    infRow('N', N) +
+    infRow('χ² statistic', chi2.toFixed(4)) +
+    infRow('df', df) +
+    infRow('p-value', p.toFixed(6)) +
+    verdict(p, alpha, 'the two variables are independent (no association)');
+}
+
+
+// ════════════════════════════════════
+//  ONE-WAY ANOVA
+// ════════════════════════════════════
+
+// Palette for up to 8 groups
+const ANOVA_COLORS = ['#1a7fc4','#0f9e6e','#d94040','#c47d00','#8b5cf6','#e11d73','#0891b2','#65a30d'];
+
+function anovaRun() {
+  const raw=document.getElementById('anova-data').value.trim().split('\n')
+    .map(r=>r.split(',').map(v=>+v.trim()).filter(v=>!isNaN(v)));
+  const alpha=+document.getElementById('anova-alpha').value;
+  const k=raw.length;
+  if(k<2||raw.some(g=>g.length<2)) {
+    document.getElementById('anova-result').innerHTML='<span style="color:var(--text-muted)">Enter ≥ 2 groups, each with ≥ 2 values</span>';
+    // Clear canvas
+    const cv=document.getElementById('anova-canvas');
+    cv.width=cv.parentElement.clientWidth-4;
+    const ctx=cv.getContext('2d'); ctx.fillStyle=C.surface; ctx.fillRect(0,0,cv.width,cv.height);
+    return;
+  }
+
+  const ns=raw.map(g=>g.length);
+  const means=raw.map(g=>mean(g));
+  const N=ns.reduce((s,v)=>s+v,0);
+  const grandMean=raw.flat().reduce((s,v)=>s+v,0)/N;
+  const SSB=raw.reduce((s,g,i)=>s+ns[i]*(means[i]-grandMean)**2,0);
+  const SSW=raw.reduce((s,g,i)=>s+g.reduce((ss,v)=>ss+(v-means[i])**2,0),0);
+  const SST=SSB+SSW;
+  const dfB=k-1, dfW=N-k, dfT=N-1;
+  const MSB=SSB/dfB, MSW=SSW/dfW;
+  const F=MSB/MSW;
+  const p=1-fCDF(F,dfB,dfW);
+
+  // ── ANOVA TABLE ──
+  let rows=`<tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p-value</th></tr>`;
+  rows+=`<tr><td>Between</td><td>${SSB.toFixed(3)}</td><td>${dfB}</td><td>${MSB.toFixed(3)}</td><td>${F.toFixed(4)}</td><td>${p.toFixed(6)}</td></tr>`;
+  rows+=`<tr><td>Within (Error)</td><td>${SSW.toFixed(3)}</td><td>${dfW}</td><td>${MSW.toFixed(3)}</td><td></td><td></td></tr>`;
+  rows+=`<tr class="total"><td>Total</td><td>${SST.toFixed(3)}</td><td>${dfT}</td><td></td><td></td><td></td></tr>`;
+
+  document.getElementById('anova-result').innerHTML=
+    `<table class="inf-table">${rows}</table>` +
+    verdict(p, alpha, `μ₁ = μ₂ ${k>2?'= ··· ':''}= μ${k}  (all group means are equal)`);
+
+  // ── DOT PLOT ──
+  const cv = document.getElementById('anova-canvas');
+  cv.width = cv.parentElement.clientWidth - 4;
+  const W = cv.width, H = cv.height;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = C.bg; ctx.fillRect(0,0,W,H);
+
+  const pad = { l:40, r:16, t:18, b:32 };
+  const allVals = raw.flat();
+  const lo = Math.min(...allVals), hi = Math.max(...allVals);
+  const margin = (hi-lo)*0.12 || 1;
+  const ylo = lo-margin, yhi = hi+margin;
+
+  // Column width
+  const colW = (W - pad.l - pad.r) / k;
+
+  // Y scale (value → pixel, top = high)
+  const ys = v => pad.t + (1-(v-ylo)/(yhi-ylo))*(H-pad.t-pad.b);
+
+  // Light horizontal grid
+  ctx.strokeStyle = C.border; ctx.lineWidth = 0.5;
+  const nGridLines = 5;
+  for(let i=0;i<=nGridLines;i++){
+    const v = ylo + i*(yhi-ylo)/nGridLines;
+    const y = ys(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W-pad.r, y); ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'right';
+    ctx.fillText(v.toFixed(1), pad.l-4, y+3);
+  }
+
+  // Grand mean dashed line
+  ctx.strokeStyle = C.muted+'99'; ctx.lineWidth = 1.2; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(pad.l, ys(grandMean)); ctx.lineTo(W-pad.r, ys(grandMean)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = C.muted; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'left';
+  ctx.fillText('grand mean', pad.l+3, ys(grandMean)-4);
+
+  raw.forEach((grp, gi) => {
+    const cx = pad.l + gi*colW + colW/2;
+    const col = ANOVA_COLORS[gi % ANOVA_COLORS.length];
+
+    // Column background stripe (subtle)
+    ctx.fillStyle = col+'0a';
+    ctx.fillRect(pad.l + gi*colW + 2, pad.t, colW-4, H-pad.t-pad.b);
+
+    // Jitter dots horizontally within column
+    grp.forEach((v, vi) => {
+      const jitter = (Math.sin(gi*31+vi*17)*0.5)*colW*0.25; // deterministic jitter
+      const dx = cx + jitter;
+      const dy = ys(v);
+      ctx.beginPath(); ctx.arc(dx, dy, 4, 0, Math.PI*2);
+      ctx.fillStyle = col+'cc'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    });
+
+    // Mean marker: filled diamond
+    const my = ys(means[gi]);
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    const dm = 7; // diamond half-size
+    ctx.beginPath();
+    ctx.moveTo(cx, my-dm); ctx.lineTo(cx+dm, my);
+    ctx.lineTo(cx, my+dm); ctx.lineTo(cx-dm, my);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Mean value label above diamond
+    ctx.fillStyle = col; ctx.font = '600 10px JetBrains Mono'; ctx.textAlign = 'center';
+    ctx.fillText(means[gi].toFixed(1), cx, my-dm-4);
+
+    // Group label at bottom
+    ctx.fillStyle = col; ctx.font = '600 10px JetBrains Mono'; ctx.textAlign = 'center';
+    ctx.fillText(`G${gi+1}`, cx, H-pad.b+14);
+
+    // n label
+    ctx.fillStyle = C.muted; ctx.font = '9px JetBrains Mono';
+    ctx.fillText(`n=${grp.length}`, cx, H-pad.b+24);
+  });
+
+  // Legend note
+  ctx.fillStyle = C.muted; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'right';
+  ctx.fillText('◆ = group mean', W-pad.r, pad.t+10);
+  ctx.textAlign = 'left';
+}
+document.getElementById('anova-data').addEventListener('input', anovaRun);
+document.getElementById('anova-alpha').addEventListener('input', anovaRun);
+anovaRun();
+
+
+// ════════════════════════════════════
+//  NAV DROPDOWNS
+// ════════════════════════════════════
+function toggleDD(id) {
+  const el = document.getElementById(id);
+  const isOpen = el.classList.contains('open');
+  closeAllDD();
+  if (!isOpen) el.classList.add('open');
+}
+function closeAllDD() {
+  document.querySelectorAll('.nav-dropdown').forEach(d => d.classList.remove('open'));
+}
+// Close on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.nav-dropdown')) closeAllDD();
+});
+// Smooth-scroll offset for sticky nav
+document.querySelectorAll('.dd-item[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) {
+      const navH = document.getElementById('main-nav').offsetHeight;
+      const top = target.getBoundingClientRect().top + window.scrollY - navH - 12;
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  });
+});
+
+function openDocs() {
+  document.getElementById('docs-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeDocs(e) {
+  if (!e || e.target === document.getElementById('docs-overlay') || !e.target) {
+    document.getElementById('docs-overlay').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+}
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeDocs(); });
+
+function docsTab(btn, tabId) {
+  document.querySelectorAll('.docs-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.docs-section').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+}
+
+// Resize
+window.addEventListener('resize',()=>{
+  descGenerate(); corrUpdate(); cltUpdate(); htDraw(); regDraw();
+  xbarUpdate(); sChartUpdate(); pChartUpdate(); uChartUpdate();
+  npChartUpdate(); cChartUpdate(); anovaRun();
+});
+
+
+window.addEventListener('resize', () => rerenderApp(currentApp));
+
+</script>
+</body>
+</html>
